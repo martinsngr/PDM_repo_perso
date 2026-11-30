@@ -1,0 +1,6 @@
+{
+  "rev": {"radius": 4.25, "vf": 0.14, "n": 25, "sigma": 0.0412, "theta_w": 36,
+          "px_per_radius": 20, "packing": "rsa", "max_trials": 10000},
+  "run": {"n_rev": 500},
+  "fit": {"n_bins": 10, "n_draws": 50}
+}
