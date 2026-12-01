@@ -955,6 +955,40 @@ Uncommitted: `verification/maier1D/`, `REV_pipeline/tools/` (`coatsTimeStep`, `r
 symlinks above, `REV_pipeline/README.md`, `NOTES_parametrization.md`, these
 notes, `NOTES_solver.md`, `NOTES_experimental.md`, `CLAUDE.md`.
 
+**2026-11-30: run-comparison tool, `REV_pipeline/tools/comparison/` (user's aim: compare any set of vertical REV runs on their
+own meshes, all on the same footing: no reference run, no prediction scoring in code).** `revcompare.py` (functions) +
+`compareRuns.ipynb` (list the runs in `RUNS`, run all); the old `REV_pipeline/tools/compareRuns.ipynb` (twill scoring) is left
+as it was, uncommitted, to delete when the user wants. Built too fast in one go by Claude, now **walked through piece by piece
+with the user, who writes the additions** (guided, as the parametrization). Done: pieces 1–7 (`read_field`, `block_vertices`,
+`writes`, `water_budget`, `load_mesh`, `yarn_directions`, `describe`, `per_write`). Added on the way: `cap_yarn`, `cap_gap`
+(capacity per fabric area, mm; tensorA 0.0653 / 0.1514, twillA 0.0643 / 0.1789; `cap_gap` counts the free cells of the crest-to-
+crest box, an upper bound: limit written in the module header), `h_eq` = up_yarn / cap_yarn (uptake as a saturated height, the
+1D-model quantity) and `S_behind` (water / pore space of the yarn cells from the bath plane to the front row). **2026-12-01:
+walkthrough finished and the notebook completed** (sections 1–6: meshes, quantities, checks, side-by-side table, rates per
+window, rates fitted over a common window, plots). `fit_rate` (user): h_eq = a·√t + b by `polyfit` with rms and R², plus a free
+exponent c + a_n·tⁿ by `curve_fit` (only n kept); `plot_runs` (Claude, user's request): six panels, fixed run colours.
+Measured over 2–20 ms: a 9.012 / 9.327 mm/√s (tensorA / twillA), rms 3.1 / 2.7 µm, n 0.51 / 0.48 (5–20 ms: 0.56 / 0.54; the
+formal ±0.005 is ten times smaller than that spread, so n = 0.5 ± ~0.05: Washburn holds); N2c_full (scalar K, N2c bath)
+a 11.30, n 0.56 in both windows (hypothesis, not tested: the waterline gaps feed the yarns more as they fill). R² hardly
+separates exponents (n 0.4 / 0.6 still give 0.999; rms 8 / 7 µm against 3 µm at 0.5). With the 1D yarn column's h_eq rate
+(6.105 / 0.5 = 12.21 mm/√s), w = (a / 12.21)² = 0.545 / 0.584, twill/plain 1.07 against 1.080 from the saturated conductance:
+the conductance ratio holds for w; with 1.5 % less yarn capacity the twill's uptake per width gains only ~2 %. The front
+rate per window is not steady (twill 15.4 → 10.6 mm/√s; plain 12–14): one-cell front plus the crimp and the interlacings
+(a twill y-yarn interlaces once per REV length); the h_eq rate is (9.1–9.4). Option, not done: front against path length
+along the crimped yarn. Start-up collapse (user, same day): the uptake per width falls in the first 0.5 ms because the initial
+0.1 mm gap column (`--free-fill`) drains back into the bath (tensorA −0.0198 mm³ net through the bath by 0.5 ms, N2c_full −0.0051,
+inflow again from ~2 / < 1 ms); the rates (from 2 ms, per window) are not affected. **Next (user, 2026-12-01): identify which
+inputs matter most** (pc(S) from pore morphology, K from Gebart, θ, the set-up), with the pieces now in place.
+Known limit: after a restart `waterBudget.csv` restarts the `in_` columns from 0 (lost/bath shares of `check_budget` then too small).
+- **Measured (twillA against tensorA, J bath, 0–20 ms):** same water uptake per fabric width (yarn water within 2 %, uptake
+  coefficient per window 0.999–1.030) while the twill front leads by 0.1–0.2 mm (+6–12 %): the twill's yarns are less saturated
+  behind the front (S_behind 0.50 / 0.55 / 0.63 against 0.61 / 0.66 / 0.66 at 2 / 10 / 20 ms). Same water spread over a longer,
+  more diffuse profile; the front (one cell at S > 0.1) overstates the weave effect, the uptake does not show it. Scoring T1–T6 of
+  the README not finished (T3 fails by 0.001 in 10–15 ms; T2 offset fit k 13.23 inside, h² ratio 1.065 just outside on a common
+  2–20 ms window: the README's 13.6 for tensorA was a 2–30 ms fit, 14.08 over 2–20 ms). One geometry pair, one bath.
+- `REV_pipeline/cases/vertical/run`: the three solver-version checks (J, L) removed (user: templates as readable as possible; the
+  user checks the solver build before any run); `Allpre` comment adjusted.
+
 **Plan for 2026-11-10 (agreed with the user 2026-11-09 evening; item 1 done 2026-11-10, item 2 replaced by the Gebart pair of 2026-11-12).**
 1. **Fetch and compare the four mini03 runs** (all expected done by the morning): `tensorA` job 3107, `tensorB` job 3108,
    `anisoA` job 3109, `anisoA_mu100` job 3110 (`REV_pipeline/cases/`). Fetch each with

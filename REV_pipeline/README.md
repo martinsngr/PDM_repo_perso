@@ -86,6 +86,14 @@ none of the outer-bath problems of study 2e.
 zone, hold lifted), not submitted. `horizB_t40`, `horizB_t85` set up 2026-11-12 (8 cores each, 10 ms); ran on mini03 as job 3124 (`horizB_t40`) and job 3125 (`horizB_t85`), 2026-11-13 02:34–04:46 (1.8 / 1.7 h on 8 cores); results below. `twillA` job 3113 on mini03 (8 cores, 20 ms; commit `5efce71`, submitted 2026-11-10 ~12:00 next to the study 2g jobs 3111/3112
 and another user's 20-core job: 36 of 46 CPUs).
 
+**The two bath set-ups of the vertical runs, by name** (the bath = the `inlet` patch at the bath plane, mid-gap at y 0.333 mm, water at
+rest at 0 Pa):
+- **J bath** (job 3068, `tensorA`, `tensorB`, `twillA`, `anisoA*`): solver change J on the inlet (`waterOnlyPatches`): water only, and
+  a free bath face is closed while its cell is air-rich (α < 0.5), so a gap that drains at the waterline stays cut off from the bath.
+- **N2c bath** (study 2g's case `N2c_full`: "N2" = no J, α fixed at 1; "c" = outer faces closed; `cases/vertical` and every new
+  vertical run): J off, α `fixedValue` 1 on all bath faces (every flux through them is booked as water, no face is ever closed),
+  and the bath faces under the two outermost box layers (open space next to the padding) moved to a closed wall `bathWall`.
+
 **Bath of the vertical runs from 2026-11-13 on (decided with the user): the bath of study 2g's `N2c_full`** (`../verification/study2g_noJ/`:
 J off, α `fixedValue` 1 on the bath faces, the bath faces under the two outermost box layers closed as a wall `bathWall`), accepting its
 leak (5.7 % of the bath inflow out through top/bottom by 30 ms). It keeps the gaps at the waterline wet (J closes them: job 3068 holds 98
@@ -95,7 +103,8 @@ vertical runs above (`tensorA`, `tensorB`, `twillA`, `anisoA*`) keep J (job 3068
 with new runs need twins on the N2c bath. **Template: `cases/vertical`** (`tensorA` + the N2c bath, set up 2026-11-13): `Allpre` runs
 `tools/closeBath.sh` after `blockMesh` (it finds the outermost box layers from `system/blockMeshDict`, where study 2g's `makeCases.sh`
 gave z layers 3 and 16 by number, and stops if a closed face lies under a yarn cell), then `initFields.py --closed-patch bathWall` and
-`tools/alphaInletFixed.py`; `run` stops if the solver reports J active. Checked on the laptop (scratch copy, installed `4bb5d2e`): mesh
+`tools/alphaInletFixed.py`. (Until 2026-11-30 `run` also stopped if the solver reported J active; removed with the other
+solver-version checks, the user checks the build before a run.) Checked on the laptop (scratch copy, installed `4bb5d2e`): mesh
 (points, faces, owner, neighbour, boundary) and 0/ eps, fYarn, yarnID, alpha.wetting, U, p, Uwetting, UnonWetting byte-identical to
 `N2c_full`'s (K: `tensorA`'s tensor); 30 steps on 4 cores: J off, L and T active, all 39,115 porous/free faces Darcy faces, dt
 2.75e-7 s at the Coats limit (`tensorA` 2.74e-7), α in [−5e-19, 1.0011], flux through `bathWall` 2e-42 m³, imbalance 2e-24 m³.

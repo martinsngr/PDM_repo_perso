@@ -25,7 +25,7 @@ cd "${0%/*}" || exit 1
 #              on each side (all under free cells, else it stops) to bathWall, closed like inletPad (0.orig/U, p); the
 #              initial water column is then set only across the narrowed inlet (initFields.py --closed-patch bathWall), and
 #              ../../tools/alphaInletFixed.py sets alpha fixedValue 1 on the inlet (initFields.py writes inletOutlet).
-#              J off: no waterOnlyPatches in constant/transportProperties (./run stops if the solver reports J active)
+#              J off: no waterOnlyPatches in constant/transportProperties
 
 PY=${PY:-../../../.venv/bin/python}
 [ -x "$PY" ] || PY=python3

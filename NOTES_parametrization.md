@@ -127,7 +127,7 @@ estimates and assessments (marked as such).
     cross-sections. Supervisor to be told first.
   - **Next (to decide with the user):** f256 PEG as the validation case of the tool (a full ensemble with `ensemble.py`), f128
     recorded as an input discrepancy of the paper; then the fit script (user), then our yarn at vf 0.7.
-- **2026-11-25 (start here next session): `fit_vg.py` (user), stages D and E written and checked on `results/f256_px20/`.**
+- **2026-11-25: `fit_vg.py` (user), stages D and E written and checked on `results/f256_px20/`.**
   - Functions: `load_files` (checks that radius, vf, n, sigma, theta_w, px_per_radius are the same in every file, `raise`
     otherwise; 500 files, 33,421 points), `plot_clouds` (grey line per REV, `figures/ensemble_<config>.png`), `vg_log_pc(S, pc0, n)`
     (log10 of pc = pc0·(S^(−1/m) − 1)^(1/n), m = 1 − 1/n: the solver's `pcVanGenuchten` form, checked against Table 4's f256
@@ -148,13 +148,143 @@ estimates and assessments (marked as such).
     pc0. Forcing pc = 0 at S = 1 changes nothing (VG has it for every pc0, n); the data reach S = 1 at a finite pc (the largest
     pore, 1.3–2 kPa), which VG cannot follow, hence the S = 1 points are dropped. To look at: the fit gives 2,750 Pa at S 0.5,
     the REV median 2,556 Pa (shape of VG or pull of the dry points).
-  - **Next:** `plot_clouds` extended (user's choice) with optional `sample` (the sampled points) and `fits` (list of (label, pc0,
-    n), curves from `10**vg_log_pc` on S 0.001–0.999, legend, saved as `fit_<config>.png`), with our fit and Table 4's; then
-    stage F (many seeds, spread of pc0 and n, bin count as an input), the same on `f128_phi0856_px20` (one setting for both
-    against Table 4), then our yarn at vf 0.7.
+  - **Next (done 2026-11-30, below):** `plot_clouds` extended, stage F, the f128 folders.
+- **2026-11-30 (start here next session): `fit_vg.py` finished for the validation (plot by the user, fixed by Claude; stage F and
+  the command-line folder written by Claude at the user's request, verification steps).**
+  - `plot_clouds(S_list, pc_list, config_name, sample=None, fits=None)`: cloud, sampled points (black), one curve per `fits` entry
+    (label, pc0, n, colour, line style) from `10**vg_log_pc` on S 0.001–0.999; `fit_<config>.png` with fits, `ensemble_<config>.png`
+    without. `fit_many(df, n_bins, n_draws)`: balanced sampling + fit for seeds 0 … n_draws − 1. Module inputs `n_bins` 10,
+    `n_draws` 50, `MAIER` (Table 4 per folder); folder from the command line: `python fit_vg.py <config_name>` (default f256_px20).
+  - **Stage F (10 bins, 50 draws; ~12 s per folder):**
+
+    | folder | k per bin | pc0 [Pa] | n | Table 4 pc0 / n | difference pc0 / n |
+    |---|---|---|---|---|---|
+    | f256_px20 (R 4.25 µm, vf 0.14) | 54 | 2,466 ± 13 | 3.984 ± 0.067 | 2,457 / 4.32 | +0.4 % / −7.8 % |
+    | f128_phi0856_px20 (R 5.85, vf 0.144) | 52 | 1,837 ± 13 | 4.004 ± 0.071 | 1,653 / 4.48 | +11.2 % / −10.6 % |
+    | f128_px20 (R 5.85, vf 0.16, 258 REVs) | 29 | 1,989 ± 16 | 3.957 ± 0.107 | 1,653 / 4.48 | +20.3 % / −11.7 % |
+
+    The draw moves pc0 by ±0.5 % and n by ±2 %: the n gap to Table 4 comes from the fit settings, not from the draw.
+  - **No fit setting reproduces both cases (20 draws per setting):** the pc0 ratio f128 (φ 0.856) / f256 is 0.743 / 0.746 / 0.743 /
+    0.736 for 5 / 10 / 20 / 50 bins (pc0 of each moves with the setting, the ratio does not), against Table 4's 0.673 (radius
+    ratio 4.25/5.85 = 0.726, the rest from vf 0.144 against 0.14). The ratio is fixed by the geometry inputs, so Table 4's f128
+    entry is not reachable from Table 1's inputs with any fit setting; it would need f128 pc ×0.90 (e.g. a fibre radius ~10 %
+    larger) at f256's values. f256 PEG is the validation of the tool (pc0 within 0.4 %); f128 stays the paper discrepancy
+    (question (2) of the draft email).
+  - **Wet end and the gaps (discussed with the user):** the pooled points stop at S 0.93 because each REV fills its largest pore in
+    one step (all its pixels have the same local thickness: more pressure steps do not split it). The mean S of the 500 REVs at
+    fixed pc (the yarn's curve: all REV-sized pieces of a cross-section at the same pc; = `pc_map_to_pc_curve` of the 500 REVs as
+    one image) runs smoothly to S = 1 at ~1.3 kPa (f256: S 0.325 / 0.5 / 0.758 / 0.865 / 0.948 / 0.989 / 0.997 at pc 3,000 /
+    2,500 / 2,000 / 1,800 / 1,600 / 1,400 / 1,300 Pa). Every VG fit lies 7–19 % above it at S 0.3–0.7 and 30–40 % below at S
+    0.99 (VG fitted to the mean curve itself: pc0 2,721 / n 4.31 over pc 20–1.25 kPa, 2,603 / 3.87 from 50 kPa): the VG shape
+    limits the accuracy to ~±15 % in pc, more than the REV scatter; the pooled cloud hides it. Decided: parameters by Maier's
+    method, the mean curve as a check on the figure (after stage G). Gaps: a full yarn no longer draws (its water pressure is
+    set by its surroundings, anywhere between 0 and its last filling pressure), so a gap can hold water beside a yarn whose pc
+    curve is higher than the gap suction once the yarn there is full (equilibrium: gap to its Jurin height, the yarn beside it at
+    pc = ρgz, full); in the transient the gap water trails the region where the yarn is full (solver: the S_eq rule of study 2d,
+    N2c waterline gaps), unless the bath feeds the gap faster than the flanks draw. VG's tail (S 0.99–1 for pc 0 to ~1 kPa) is
+    the continuum's representation of that full state (error < 1 % in S); a Brooks–Corey entry pressure would tie a full cell to
+    pc = p_b and keep it pulling water (overfill): keep VG. What decides the gap water: when the yarn becomes full (K, pc(S)
+    between ~0.85 and 1), S_max (weighing), and θ on a wet yarn surface. Wet-end data from tests: equilibrium S(z) of vertical
+    wicking (pc = ρgz, cut and weigh), hanging water column / porous plate (0–5 kPa), liquid porosimetry.
+  - **`run_yarn.py` (decided with the user; written by Claude block by block at the user's request, gone through together):**
+    `python run_yarn.py <yarn>` reads `yarns/<yarn>.json` (groups `rev`: radius, vf, n, sigma, theta_w, px_per_radius, packing
+    `rsa` + max_trials or `relax` + max_iter, tol; `run`: n_rev; `fit`: n_bins, n_draws), writes `results/<yarn>/inputs.json` (stops
+    if the `rev` group differs from the saved one; `run`/`fit` may change), the REVs in `results/<yarn>/revs/` (resumable), then
+    `fit.json` (pc0, n, their spread over the draws, m, n_rev, points per bin) and `fit_<yarn>.png`, and prints the
+    `transportProperties` values. Only existing functions: `run_ensemble` (the loop of `ensemble.py` turned into a function, its f128
+    inputs under `__main__`), and from `fit_vg.py` `load_files(files, inputs)`, `make_table`, `balanced_sample`, `fit_many`,
+    `plot_clouds(..., fig_dir)` (`fit_vg.py`'s folder and file list moved under `__main__`). Checks: 5 REVs regenerated identical to
+    the first 5 of `results/f256_px20/`; `fit_vg.py` on f256_px20 unchanged (2,466 ± 13 Pa, 3.984 ± 0.067); `results/f256/` filled
+    with the 500 REVs of `f256_px20` (`yarns/f256.json` n_rev 500): `run_yarn.py f256` gives the same fit (11 s). The fit takes
+    seeds 0 … n_rev − 1 only (user; 100 REVs: 2,462 ± 39 Pa, n 4.04 ± 0.19, 9 points per bin). `results/f256_px20/` deleted (user;
+    byte-identical to `results/f256/revs/`); `fit_vg.py` reads `results/<name>/revs/` when it exists, default `f256`, the
+    validation results unchanged. The two f128 folders moved to the same layout (user): `results/f128/` (vf 0.16, 269 REVs, seeds
+    0–268) and `results/f128_phi0856/` (vf 0.144, 500), inputs in `yarns/f128.json`, `yarns/f128_phi0856.json` (max_trials 10000:
+    only a cap in `place_fibres`; seeds 0 and 1 of each regenerated from these files identical to the existing REVs); fits through
+    `run_yarn.py` unchanged (1,989 ± 16 / 1,837 ± 13 Pa); `MAIER` keys and `ensemble.py`'s record path renamed. **Loop (user):**
+    `python run_yarn.py` without a name processes every `yarns/*.json`, skipping those whose `fit.json` was made with exactly
+    their current inputs file (`fit.json` stores the inputs); a changed `run` or `fit` group continues and refits; an error in one
+    yarn (e.g. a changed `rev` group) is reported as failed and the loop goes on. Tested on the three yarns (refit, skip, n_bins
+    20 for f128: 1,943 ± 12 Pa / n 3.990, vf changed: failed with the folder unchanged). `plot_clouds` closes its figure.
+    `relax` branch not run yet. Workflow per yarn: `yarns/<yarn>.json`, resolution check (px_per_radius, and tol for `relax`),
+    `python run_yarn.py`. **Resolution check (user's go):** `check_resolution.py <yarn> [px/R ...]` (the
+    `rev` group of `yarns/<yarn>.json`, seed 0, default 10/20/40 px/R, pc at S 0.1/0.5/0.9 and % against the finest, for `relax`
+    also tol/10 at the finest; figure `results/<yarn>/resolution_check.png`); the packing branch of `run_ensemble` is now
+    `make_packing(rev, seed)` in `ensemble.py` (seeds 0–1 of f128 and f256 regenerated identical). f128: 10 / 20 px/R within
+    1.4 / 1.2 % of 40 px/R. **First `relax` run (temporary yarn, vf 0.7, n 25, tol 0.01, R 7.5 µm, water θ 60°; deleted after):**
+    relaxes and runs (26 s for 10/20/40/80 px/R); against 80 px/R at S 0.1 / 0.5 / 0.9: 10 px/R +3.5 / −0.6 / +3.0 %, 20 px/R
+    +10.9 / +0.7 / +0.2 %, 40 px/R −1.0 / −1.0 / +0.2 %; tol 0.001 at 80 px/R +1.3 / +0.1 / −0.2 %. The coarse images miss the
+    narrowest gaps (highest pc reached ~5e4 / 1e5 / 3.6e5 Pa at 10 / 20 / 40–80 px/R), the dry end is not resolved below 40 px/R
+    (10 px/R's +3.5 % at S 0.1 is chance: sparse points); the relative differences hold for any R, σ, θ at this vf and packing
+    (pc ∝ σcosθ/R at fixed px/R), so **40 px/R for a yarn at vf 0.7** (to confirm with its own file and a second seed); the wet end
+    at vf 0.7 has no big final jump (S 0.92 → 1 at 5.7 → 5.3 kPa): the fit's wet end is covered by data there. **Packing figure
+    in the pipeline (user):** `plot_packing.py`'s drawing is the function `plot_packing(centers, L, radius, title, fig_file)` (its
+    own inputs under `__main__`, `figures/packing_3x3.png` unchanged); `run_yarn.py` draws REV 0 (`make_packing(rev, 0)`) as
+    `results/<yarn>/packing_<yarn>.png` after the ensemble, and for skipped yarns that lack it. `parametrization/poreMorphology/README.md`
+    (user's request): use (inputs file, resolution check, `run_yarn.py`), outputs, method, validation and limits.
+  - **State at the end of 2026-11-30: the tool is built (user: "what I wanted"), paused by the user.** Files in
+    `parametrization/poreMorphology/`: `run_yarn.py`, `check_resolution.py`, `ensemble.py`, `fit_vg.py`, `plot_packing.py`,
+    `packing.py`, `pore_morphology.py`, `yarns/` (f256, f128, f128_phi0856), `README.md`; results of the three validation yarns
+    in `results/` (not in git). Nothing committed.
+  - **Next (when the user picks it up):** our yarn: `yarns/<yarn>.json` with the measured fibre radius, vf (0.7 assumed so far),
+    σ and θ of the test liquid, `relax`, px_per_radius 40; `check_resolution.py <yarn> 20 40 80` (and a second seed) to confirm;
+    `run_yarn.py`. Then the mean S of the REVs at fixed pc as a check of the VG fit on `fit_<yarn>.png`. Inputs to measure first:
+    θ on PET, vf in the fabric, fibre diameter and shape (`NOTES_experimental.md`).
+  - **pc(S) across the fibres (user's question 2026-11-30: fabric lying on the bath, yarns parallel to the water surface; to
+    test later):** the 2D curve assumes menisci curved only in the cross-section, straight along the fibres (pc = σcosθ/r), which
+    holds for water arriving along the fibres (Maier's case) and across them (the image is then the plane of the flow); the
+    equilibrium pc(S) is a property of the pore space, gravity enters the flow equation only. What changes across the fibres:
+    (1) K, the main effect, already handled by the tensor K (change T, Kperp = Kpar/4.6 by Gebart); (2) the order of filling and
+    trapped air: computed without access limit (Maier: every channel reaches the bath, wetting films in the fibre contacts feed
+    the small pores); across the fibres water goes gap to gap and air can be cut off, though in 3D it can still escape along the
+    channels (less trapping than 2D): possibly a shifted curve and a lower S_max, size unknown; (3) one kr(S) for all directions in
+    the solver, and only ~8–15 fibre diameters across a yarn (continuum shaky across, a known limit). **Test (not run):** PoreSpy
+    `imbibition` with `inlets` on one side and `outlets` (trapping) on a non-periodic strip several REVs long, against the curve
+    without access limit: no access limit = lower bound of the effect, 2D trapping = upper bound (no escape along the fibres).
+    Close: one pc(S) for both directions, K alone changes; apart: a lower S_max for the through-thickness case, to measure by
+    weighing at the end of the through-thickness test (also the first check of pc across fibres: Maier validated along the
+    fibres only).
+  - **3D yarn (user's idea 2026-11-30: twist, non-parallel and closed channels; no µCT access) and cheap improvements, discussed,
+    nothing done.** A 3D yarn would be generated in Python, not CAD (centrelines, voxel = fibre if within R of the nearest one, as
+    `fibre_image`; Fusion/Blender only to look at it): ideal twisted yarn (Hearle, rigid rotation, helix tan α = 2πrT, no overlap
+    from a 2D packing), then migration and waviness (need a 3D overlap check). Two problems: PoreSpy's 3D criterion uses spheres
+    (pc = 2σcosθ/r) where a channel between straight fibres has a cylindrical meniscus (σcosθ/r, our 2D, `check_slit.py`), up to
+    2× pc for the same geometry; cost ∝ (px/R)³ (100 µm block, R 7.5 µm: 2.4 / 19 / 150 million voxels at 10 / 20 / 40 px/R; vf
+    0.7 needs 40 in 2D). A whole yarn over one twist period would be billions of voxels: only blocks, where twist is a local tilt
+    (~11° at r 100 µm, 300 turns/m); expected small against the input uncertainty (θ, vf), not tested. Real 3D geometry: a
+    laboratory micro-CT at 1–2 µm voxels resolves 15 µm fibres (Fischer's synchrotron was for the filling in time); worth asking
+    for one. **Decided: the 2D straight-fibre model stays the base**, the full twisted generator left out; cheap improvements,
+    by value for the cost:
+    1. a real cross-section image instead of a random packing (when measured; `rev_curve` starts from an image, cropped instead
+       of tiled): clustering, gaps, compression;
+    2. fibre shape and size spread in 2D (ellipses or rounded polygons, measured radius distribution; Maier's f48 failure is
+       put on flattened filaments): `fibre_image` and the packing check;
+    3. filling across the fibres in 2D (`inlets`/`outlets` strip, entry above): upper bound of trapped air;
+    4. 3D step 0, a 2D REV extruded along z (~100 µm, 10–20 px/R), 3D against 2D: size of the sphere/cylinder meniscus effect,
+       i.e. the uncertainty if the fibres are not straight;
+    5. 3D step 1 only if 3 shows a large effect: transverse filling on a short 3D block (air escapes along the channels).
+    Items 3 and 4 need no new data; 1 and 2 wait for the measured cross-section. **Limitations to state** (what covers each):
+    straight parallel fibres (item 4 bounds it); circular equal fibres (2); random packing (1); no access limit, no trapped air,
+    S_max = 1 (3, 5, weighing); cylindrical-meniscus criterion of pore morphology (4); one pc(S) for all directions and few
+    fibres across a yarn (continuum limit); Van Genuchten misfit ~±15 % mid-range (the mean curve).
+  - **Later (user, 2026-11-30): compare pc(S) across yarn inputs** (physical characteristics, not fit choices). Exact at fixed
+    px/R: pc ∝ σcosθ/R, so R, σ and θ only rescale the curve (no ensemble needed); the shape (n) and the dimensionless level
+    pc0·R/(σcosθ) depend on vf, the packing (rsa/relax, real arrangement), fibre shape and size spread. Planned design: a script
+    reading several `results/<yarn>/` (curves and `fit.json`), plotting pc·R/(σcosθ) against S on one figure and pc0·R/(σcosθ), n
+    against vf; one ensemble per vf (and per shape or packing), not per R/σ/θ. Not written.
 - **Route (discussed 2026-11-20):** pc(S) from pore morphology at the yarn's fibre fraction and diameter, K from Gebart (already in
   `build_fields.py`), kr Mualem (the same Van Genuchten m), checked against a yarn test with water before use. It fits the aim of a
   blind first prediction from measured inputs (`NOTES_cases.md`, plan item 7).
+- **kr with the morphology's m (user, 2026-12-01): use Mualem kr with the same m as the fitted pc**, replacing Brooks–Corey n 3
+  of the REV runs (VG pc m 0.5 + BC kr n 3 mixes two unrelated models; Mualem derives kr from the pore-size distribution that
+  shapes pc). m goes into kr(S), not into K (Gebart stays the saturated K). Effect at the f256 fit (n 3.984, m 0.749), water kr
+  Mualem / BC n 3: 0.44 / 0.56 / 0.71 / 0.79 / 0.86 at Se 0.2 / 0.5 / 0.8 / 0.9 / 0.95: slower yarn wicking at the same K and pc;
+  a first-rank input for the sensitivity study (size to estimate with the 1D similarity solution before any REV run). Solver:
+  `relativePermeabilityModel VanGenuchten` reads its own m (`krVanGenuchtenCoeffs`), separate from the pc model's: both keywords
+  must carry the same value, nothing checks it; `REV_pipeline/tools/coatsTimeStep` follows Mualem kr since 2026-11-20
+  (`verification/maier1D`); the air kr changes too (Mualem's air curve). Assumptions to state: Mualem's connectivity exponent 0.5
+  (from soils); support for fibre bundles: Maier et al. (2 of 3 PET yarns); kr weighs the near-saturation part of pc (largest
+  pores), where the morphology's resolution matters most.
 
 ## Why the solver stays (discussion 2026-11-20)
 - **The yarn equations are Richards plus an air phase.** In porous cells the solver solves two-phase Darcy (IMPES: p implicit, α

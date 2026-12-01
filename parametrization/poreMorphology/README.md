@@ -89,8 +89,7 @@ transportProperties (pcVanGenuchten): pc0 2466; m 0.7490; alpha.wettingminpc 0; 
 ## Validation and limits
 
 - **Against Maier et al. 2025, Table 4 (f256 PEG):** pc0 2,466 Pa against 2,457 (+0.4 %); n 3.98 against 4.32 (−8 %): n
-  depends on fit settings the paper does not give (3.75–4.67 for reasonable choices), pc0 does not. f128: not reproducible
-  from the paper's own inputs with any fit setting (a paper inconsistency, `NOTES_parametrization.md`).
+  depends on fit settings the paper does not give (3.75–4.67 for reasonable choices), pc0 does not. 
 - **Van Genuchten does not follow the computed curve exactly:** about ±15 % in pc at mid-saturations, and it extrapolates the
   wet end (S > 0.9) where small REVs have no points. The mean S of the REVs at fixed pc (not yet in the scripts) shows it.
 - **Model limits:** 2D cross-section of straight parallel fibres, circular fibres, random packing; no trapped air (S_max = 1
