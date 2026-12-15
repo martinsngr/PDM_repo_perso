@@ -34,11 +34,14 @@ What it does
 Usage:  python3 build_fields.py [caseDir] [--k-mode scalar|tensor] [--k-scalar 1e-11]
                                 [--cut-cells binary|fractional] [--wick-axis x|y|z] [--zpad N]
                                 [--stl file.stl] [--domain rev_domain.json]
+                                [--k-par K --k-perp K | --vf 0.5 --r-fibre 7.5e-6 --packing hex]
         Defaults: the CONFIGURATION block. STL_FILE and DOMAIN_FILE are relative to this script's folder;
         --stl / --domain (paths as given, relative to the working directory) replace them.
         --wick-axis z (through the thickness, REV_studies/horizontal): x and y both cyclic (sideA/sideB,
         frontA/frontB), inlet = bottom face, top = top face; with --zpad N the N layers below the box are the
         bath side and the N above it the air side, no PAD_PATCH.
+        --vf / --r-fibre / --packing (2026-12-15) replace VF_YARN, R_FIBRE, PACKING: the yarn porosity (1 - vf) and,
+        without --k-par/--k-perp, the Gebart K; without them the CONFIGURATION values (unchanged output).
 
 Requires: pip install numpy trimesh rtree      (optional, much faster: pip install embreex)
 """
@@ -282,12 +285,17 @@ def write_field(case, name, values, dims):
 # ------------------------------------------------------------------ main
 def parse_args():
     global CASE_DIR, K_MODE, K_SCALAR, CUT_CELLS, WICK_AXIS, Z_PAD, PATCHES, K_PAR, K_PERP, STL_PATH, DOMAIN_PATH
+    global VF_YARN, R_FIBRE, PACKING
     ap = argparse.ArgumentParser(description="uniform hex mesh + eps/K fields from the TexGen STL")
     ap.add_argument("case", nargs="?", default=CASE_DIR, help="OpenFOAM case directory")
     ap.add_argument("--k-mode", choices=("tensor", "scalar"), default=K_MODE)
     ap.add_argument("--k-scalar", type=float, default=K_SCALAR, help="yarn K [m2] for --k-mode scalar")
     ap.add_argument("--k-par", type=float, default=K_PAR, help= "yarn K_par if gebart not used")
     ap.add_argument("--k-perp", type=float, default=K_PERP, help= "yarn K_perp if gebart not used")
+    ap.add_argument("--vf", type=float, default=VF_YARN,
+                    help=f"fibre volume fraction in the yarns: eps = 1 - vf, and Gebart (default {VF_YARN})")
+    ap.add_argument("--r-fibre", type=float, default=R_FIBRE, help=f"fibre radius [m] for Gebart (default {R_FIBRE})")
+    ap.add_argument("--packing", choices=("hex", "quad"), default=PACKING, help=f"Gebart packing (default {PACKING})")
     ap.add_argument("--cut-cells", choices=("fractional", "binary"), default=CUT_CELLS)
     ap.add_argument("--wick-axis", choices=("x", "y", "z"), default=WICK_AXIS,
                     help="wicking direction: inlet on its min face, outlet on its max face, the other in-plane "
@@ -303,8 +311,11 @@ def parse_args():
         ap.error("give both --k-par and --k-perp, or neither (Gebart)")
     if a.k_par is not None and a.k_mode != "tensor":
         ap.error("--k-par and --k-perp need --k-mode tensor")
+    if not 0.0 < a.vf < 1.0 or a.r_fibre <= 0.0:
+        ap.error("--vf must lie in (0, 1) and --r-fibre be > 0")
     CASE_DIR, K_MODE, K_SCALAR,K_PAR, K_PERP, CUT_CELLS = a.case, a.k_mode, a.k_scalar,a.k_par, a.k_perp,a.cut_cells
     WICK_AXIS, Z_PAD = a.wick_axis, a.zpad
+    VF_YARN, R_FIBRE, PACKING = a.vf, a.r_fibre, a.packing
     PATCHES = patches_for(WICK_AXIS)
     here = os.path.dirname(os.path.abspath(__file__))
     STL_PATH = a.stl if a.stl else os.path.join(here, STL_FILE)
@@ -428,7 +439,7 @@ def main():
     v_body = sum(b.volume for b in bodies)
     print("\n=========== summary ===========")
     if K_PAR == None :
-        print(f"Gebart ({PACKING}, Vf={VF_YARN}, rf={R_FIBRE * 1e6:.1f} um): "
+        print(f"Gebart ({PACKING}, Vf={VF_YARN}, rf={R_FIBRE * 1e6:g} um): "
           f"Kpar = {k_par:.3e} m2, Kperp = {k_perp:.3e} m2, ratio {k_par / k_perp:.2f}")
     else : 
         print(f"given (--k-par/--k-perp): " 

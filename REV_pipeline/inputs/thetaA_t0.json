@@ -1,0 +1,12 @@
+{
+  "template": "vertical",
+  "description": "Gap contact angle 0 deg (water film over the fibre tops of a wet yarn surface: upper bound of the gap pull), README section 'Gap contact angle and the f256 yarn'.",
+  "yarn": {
+    "vf": 0.5,
+    "K": {"par": 1e-11, "perp": 2.2e-12},
+    "pc": {"pc0": 5000, "m": 0.5},
+    "kr": {"model": "BrooksAndCorey", "n": 3}
+  },
+  "gap": {"theta0": 0},
+  "run": {"end": 0.02, "write": 5e-4, "cores": 8}
+}

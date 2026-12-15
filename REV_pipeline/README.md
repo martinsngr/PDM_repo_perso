@@ -37,6 +37,8 @@ change T for the tensor K). Rules as everywhere in the repo: predictions before 
 | `tools/alphaInletFixed.py` | the N2 bath: α `fixedValue` 1 on the inlet of `0/alpha.wetting` (after `initFields.py`), with J off (2026-11-13) |
 | `tools/horizUptake.py` | through-thickness runs: per write the uptake above the bath (g/m², yarns / gaps), yarn mean S, gap fill, bath air, crest bath cells, water out through the top, max α, fastest free cell; `--layers`: water and yarn S per z layer; dt by ms from the log (2026-11-13; reproduces study 2f R3b) |
 | `tools/toAnisoImpes.py` | after `subsetMesh`: a tensor-K hybrid case → an anisoImpesFoam case of its yarns (`cases/anisoA`) |
+| `tools/makeCase.py` | **a case folder from the yarn inputs** (2026-12-15): reads `inputs/<case>.json`, copies the template and writes yarn porosity and K (Gebart or given), pc0 and m (a pore-morphology fit, rescaled, or given), kr, θ0, end time, writes, cores, job name; `caseInputs.json` in the case keeps the inputs and the derived values. Section "Case builder" below |
+| `inputs/<case>.json` | the inputs of each case made by `makeCase.py` (`thetaA_t0/t30/t60`, `f256_vf050` so far) |
 | `cases/<case>` | one OpenFOAM case per run: `0.orig`, `constant`, `system`, `caseSetup` (N cores), `Allpre`, `run`, `clean`, `job.slurm`, `job_restart.slurm` |
 
 Where the tools come from (copied 2026-11-09; the originals stay where they were, for the older cases):
@@ -45,6 +47,11 @@ Where the tools come from (copied 2026-11-09; the originals stay where they were
   `--wick-axis z` (x and y both cyclic: `sideA`/`sideB`, `frontA`/`frontB`; `inlet` = bottom face, `top` = top face; with
   `--zpad N` the N layers below the box are the bath side, no `inletPad`). Checked: with job 3068's options it writes
   job 3068's `blockMeshDict`, eps, K, fYarn and yarnID byte for byte.
+  **2026-12-15: `--vf`, `--r-fibre`, `--packing`** (the yarn porosity 1 − vf and the Gebart inputs; defaults = the
+  CONFIGURATION values): with `vertical`'s options (no new option) `blockMeshDict`, eps, K, fYarn, yarnID byte-identical to
+  the script before; `--vf 0.5 --r-fibre 4.25e-6 --packing hex` gives Gebart 1.3632e-12 / 2.9549e-13 m², `--vf 0.14` eps 0.86
+  (solid volume 0.0887 mm³ = 0.14 × the yarn volume), the same 78,489 porous cells. The Gebart log line prints the radius
+  in full (`:g`; 7.5 µm unchanged).
 - `initFields.py`, `runTools.sh` and the four function objects: `meshing_strat_trial/tools/`, unchanged (the
   `coatsTimeStep` with the tensor branch of change T, `7593c42`). Since 2026-11-20 `coatsTimeStep` follows
   `relativePermeabilityModel` (Brooks–Corey as before, or Van Genuchten / Mualem) and stops on another kr model, a pc model
@@ -75,6 +82,8 @@ m 0.5, ε 0.5, water/air, σ 0.072, G + H + F′ + I, J (`waterOnlyPatches`), L 
 | `vertical` | **the template of the vertical runs from 2026-11-13 on**: `tensorA` with the N2c bath of study 2g (J off, α `fixedValue` 1 on the bath, the bath faces under the outermost box layer on each side closed: `tools/closeBath.sh`) | `tensorA`: the bath | 8, 30 ms, every 0.5 ms; not run |
 | `horizB_t40` | `horizontal` with the Gebart tensor K (Kpar 4.245e-12, Kperp 9.20e-13, as `tensorB`); θ 40° | `horizontal`: K (set up 2026-11-12, user; section below) | 8, 10 ms, every 0.2 ms |
 | `horizB_t85` | the same with θ 85° | `horizB_t40`: θ | 8, 10 ms, every 0.2 ms |
+| `thetaA_t0`, `thetaA_t30`, `thetaA_t60` | `vertical` with θ0 0°, 30°, 60° on the yarn surfaces (H) | `thetaA_t60` (= `vertical`): **the gap contact angle** (set up 2026-12-15, section below) | 8 each, 20 ms, every 0.5 ms |
+| `f256_vf050` | `vertical` with the f256 yarn at porosity 0.5: Van Genuchten pc0 6640 Pa, m 0.6557 (pore morphology), Gebart K of those fibres, Kpar 1.363e-12, Kperp 2.955e-13 | `thetaA_t60`: **the yarn set** (pc and K together; set up 2026-12-15, section below) | 8, 60 ms, every 1 ms |
 
 The horizontal case is the REV box of `inspect_stl.py` (91 × 133 × 14 cells, its cells identical to job 3051's box)
 with 5 + 5 free layers: 290,472 cells, 78,528 porous; `inlet` and `top` 12,103 faces each, all free (the bath touches
@@ -397,6 +406,65 @@ outside the ranges by more than their width: the weave also acts through what th
   the Coats limit from step 30, 2.71e-7 s (CFL 0.499; dSmax limit 1.28e-6 s, capillary waves 1.51e-6 s; `tensorA` 2.74e-7);
   α in [−4.9e-19, 1.0006]; imbalance −2.9e-21 m³; 1.54 s per step on 4 cores.
 
+### Gap contact angle and the f256 yarn (`thetaA_t0/t30/t60`, `f256_vf050`, set up 2026-12-15)
+**Questions (user, 2026-12-15).** (1) The gaps meet wet yarn, where the apparent angle is lower than the dry fibre angle (Cassie
+on wet yarn ~35–55°, 0° if a film covers the fibre tops; the dry angle stays in pc(S)): does the REV run at a low θ0, and how much
+does θ0 move the gap water and the uptake? (2) How does the REV behave with a yarn set from the pore-morphology pipeline
+(`../parametrization/poreMorphology`) and Gebart, instead of the setup values?
+
+**Before (2026-12-15).** Slit (`../verification/slit_theta/`, 2D, 8-cell gap, 2 ms): H holds at 0° and 50° (porous K 1e-20 walls =
+real walls within 1.3 %, no film running ahead), the K 1e-11 walls' gap rise h² follows cos θ. Cut REV, 1 ms (laptop scratch, not
+kept: `vertical` cut at y 1.496 mm, 105,560 cells, 4 cores, θ0 60 / 50 / 0°): no stopGuard, α in [−1e-19, 1.0001], budget closed,
+median dt 2.55–2.67e-7 s; free max |U| at the writes after 0.2 ms 1.5–3.5 / 3.0–4.9 / 3.0–10.1 m/s (0°: 8–10 m/s while the gaps fill
+at 0.2–0.5 ms, falling to 3.0 m/s at 1 ms; same mirror sites around crossing yarn 6 in the three, partly filled free cells next to
+yarn); bath inflow ×1 / 2.7 / 8.8, gap water 1,992 / 3,295 / 7,324 cell volumes, yarn water gained ×1 / 1.13 / 1.81, gap water top
+0.544 / 0.544 / 0.724 mm (still rising at 0.2 mm per ms), y-yarn front 1.005 / 1.005 / 1.045 mm, padding cells with water 0 / 0 /
+100 (from 0.7 ms). One fit of 1D Richards (scratch, g = 0, air at 0 Pa, Brooks–Corey n 3, the solver's VG with Se = S/0.999, 10 µm
+cells): along a y-yarn (Kpar) the f256 set gives front ×0.336 and uptake ×0.385 of the template yarn (`tensorB`'s set: ×0.652 =
+√0.4245, as measured in B2).
+
+**Cases** (all = `vertical`: `tensorA`'s K, N2c bath, Brooks–Corey n 3; 8 cores each; no run of `vertical` exists, `tensorA` has the J
+bath, so `thetaA_t60` is the reference of both questions):
+- `thetaA_t0`, `thetaA_t30`, `thetaA_t60`: only `theta0` differs (0 / 30 / 60°); 20 ms, writes every 0.5 ms.
+- `f256_vf050` (user's choices 2026-12-15: the f256 fibres at the REV's porosity 0.5 rather than Maier's vf 0.14, kr and θ0 as the
+  template): Van Genuchten pc0 6640 Pa, m 0.6557 (`f256_vf050_relax`: R 4.25 µm, vf 0.5, relax packing, 200 REVs, fit n 2.904); K
+  from Gebart (hex) for those fibres, Kpar 1.363e-12, Kperp 2.955e-13 m² (`Allpre`: `--k-par`/`--k-perp`; ε stays 0.5); 60 ms,
+  writes every 1 ms. The pore-morphology fit was made with PEG (σ 0.0412, θ 36°, Maier's liquid), the REV fluid is water: with
+  water pc0 would scale by σcosθ (exact for pore morphology): 7,170 Pa at a fibre angle of 60°, 4,900 Pa at 70°. Taken as fitted
+  (a test of the behaviour, not a water prediction). Against the template: pc 0.44× at S 0.1, equal at S 0.5, 1.5× at S 0.9, 2.3× at
+  S 0.99; dry-end pc at S 0.002 173 kPa instead of 2.5 MPa.
+
+**Predictions (written 2026-12-15, before the runs).**
+- G1 stability: the four reach their end without stopGuard; α ≤ 1.02; |imbalance| ≤ 1e-16 m³; median dt at the Coats limit,
+  2.5–2.9e-7 s for `thetaA_*` (0°: ≥ 2.2e-7 s).
+- G2 air pump, free max |U| at the writes from 2 ms: `thetaA_t60` ≤ 3 m/s, `thetaA_t30` ≤ 6 m/s, `thetaA_t0` ≤ 10 m/s with the sites
+  moving up with the gap water (crossing yarns 6, then 7). Fail (θ0 not usable in the REV): stopGuard, or > 20 m/s at three writes or
+  more.
+- G3 gap water connected to the bath (free box cells α > 0.5): top at 20 ms 0.70–0.84 mm for `thetaA_t60` (`N2c_full` 0.825 mm at 20
+  ms, below the opening above crossing yarn 6 at 0.84 mm); `thetaA_t0` past 0.84 mm by 5 ms and ≥ 1.0 mm at 20 ms; `thetaA_t30` past
+  0.84 mm by 20 ms (the least sure of the three).
+- G4 order t0 > t30 > t60 at every write from 1 ms in bath inflow, gap water and yarn water; at 20 ms yarn water t0/t60 1.10–1.40 and
+  t30/t60 1.03–1.20, total water above the bath plane t0/t60 1.3–3.0.
+- G5 y-yarn front at 20 ms: t0 ahead of t60 by 0.04–0.30 mm, t30 between; `thetaA_t60` front fit 2–20 ms 13.2–14.5 mm/√s (`tensorA`,
+  J bath, 12.97; N2c over J in the scalar pair `N2c_full`/job 3068: +4.7 %).
+- G6 lost through top/bottom by 20 ms: `thetaA_t60` ≤ 5 % of the bath inflow (`N2c_full` 5.7 % at 30 ms), `thetaA_t0` ≤ 15 %.
+- F1 `f256_vf050` against `thetaA_t60`: uptake per fabric width over 5–60 ms (√t fit) 0.30–0.45 × `thetaA_t60`'s over 2–20 ms (1D:
+  0.385), front fit 0.28–0.40 × (1D: 0.336); front 1.4–2.0 mm at 60 ms, closed end not reached.
+- F2 `f256_vf050` stability as G1, free |U| ≤ 3 m/s at the writes from 2 ms; median dt 6e-7 to 1.5e-6 s (Coats sum of a y-yarn cell
+  ×0.135, steeper pc near saturation; dSmax ~1.3e-6 s and the capillary waves 1.5e-6 s cap it); 60 ms in 10–20 h on 8 cores.
+
+**Reading.** G2 failing for 0° only: a film angle is not usable in the REV (the pump of partly filled cells next to yarn grows with
+the gap pull), 30° is if it passes. G3–G4: the size of the θ0 effect on the uptake; t0/t60 ≥ 1.3 in water above the bath makes the
+angle at the yarn surface an input to measure, as pc(S) and K. F1 inside its range: the 1D Richards ratio carries a change of the
+yarn set into the REV, so the fabric-scale 1D model can take measured yarn sets with one weave factor; outside: the weave factor
+depends on the yarn set and every set needs a REV run.
+- **Smoke tests (laptop, scratch copies of `thetaA_t0` and `f256_vf050`, 4 cores, installed `4bb5d2e`, after the predictions):**
+  `Allpre` as the template (242,060 cells, porous 78,489, free 163,571, `bathWall` 182 faces, Mesh OK; `f256_vf050`: K given
+  1.363e-12 / 2.955e-13, ratio 4.61); L active, all 39,115 porous/free faces Darcy faces (both). `thetaA_t0` 10 µs, 50 steps: dt
+  2.66e-7 s at the Coats limit (dSmax 1.15e-6, capillary waves 1.49e-6), α in [−3e-19, 1.002], free max |U| 3.2 m/s,
+  imbalance 2e-24 m³, 1.57 s per step. `f256_vf050` 30 µs, 43 steps: dt 1.40e-6 s at the capillary-wave limit (Coats 2.35e-6,
+  dSmax 3.0e-6), α in [−4e-19, 1.0000], free max |U| 2.2 m/s, imbalance 2e-24 m³, 1.73 s per step (60 ms ≈ 43,000 steps).
+
 ### Horizontal: resolved by a wet contact zone (2026-11-09, `../verification/study2f_horizontalAir/`)
 The dry start below fails because a dry yarn cell touching bath water gets the Van Genuchten dry-end capillary pressure (2.5 MPa at
 S 0.002) across one face; it tears the bath surface beside the crests in the first steps and the study 2c pump follows. With the yarn
@@ -596,6 +664,8 @@ One input file per REV, one command. Steps and what exists for each:
 2. REV box: `geometry/inspect_stl.py` (+ the half-spacing shift for a mid-gap bath).
 3. Case folder from a reference (`cases/vertical` for vertical wicking: `tensorA` with the N2c bath, since 2026-11-13;
    `cases/horizontal` for the through-thickness set-up, J off since 2026-11-13): copy, then the dictionaries filled from the inputs (yarn K or Gebart inputs, pc0, m, θ, end time, cores).
+   **Written 2026-12-15: `tools/makeCase.py`** (section "Case builder"; tested on `vertical`; `horizontal` has another
+   `Allpre` line, not tried).
 4. Mesh and fields: `tools/build_fields.py`, `tools/initFields.py` (what `Allpre` does).
 5. Checks: checkMesh, cell counts, periodicity, a short smoke test.
 6. Launch: `./run` on the laptop, or `job.slurm` written for the cluster (the submission itself stays a manual `sbatch`).
@@ -604,3 +674,54 @@ Open point for step 1: TexGen is installed on Windows (`C:\Program Files\TexGen`
 3.9, no `python.exe`); WSL and the clusters cannot import it. Options: run `funge.py` in the GUI (manual step, STL
 committed, as now); a Windows Python 3.9 with TexGen's `Python/libxtra` on its path, called from WSL; or TexGen built on
 Linux (also usable on the clusters).
+
+## Case builder: `tools/makeCase.py` (2026-12-15; written by Claude at the user's request, reviewed by the user)
+
+One input file per case, `inputs/<case>.json`; one command, from `REV_pipeline/`:
+
+```
+../.venv/bin/python tools/makeCase.py               # every inputs/*.json without a case folder
+../.venv/bin/python tools/makeCase.py f256_vf050    # only this one (--force rebuilds a folder that holds no results)
+```
+
+```json
+{
+  "template": "vertical",
+  "description": "what the case is for",
+  "yarn": {
+    "vf": 0.5, "r_fibre": 4.25e-6, "packing": "hex",
+    "K": "gebart",
+    "pc": {"fit": "f256_vf050_relax", "sigma": 0.0412, "theta_fibre": 36},
+    "kr": {"model": "BrooksAndCorey", "n": 3}
+  },
+  "gap": {"theta0": 60},
+  "run": {"end": 0.06, "write": 1e-3, "cores": 8}
+}
+```
+
+| key | meaning |
+|---|---|
+| `yarn.vf` | fibre volume fraction in the yarns: yarn porosity 1 − vf (`build_fields.py --vf`) and Gebart |
+| `yarn.r_fibre`, `yarn.packing` | fibre radius [m] and Gebart packing (hex, quad): Gebart, and the pc rescaling of a fit |
+| `yarn.K` | `"gebart"` (computed by `build_fields.py` from vf, r_fibre, packing) or `{"par": …, "perp": …}` [m²] |
+| `yarn.pc` | `{"fit": <results folder of ../parametrization/poreMorphology>, "sigma": …, "theta_fibre": …}`: m as fitted, pc0 × (σ cosθ / r_fibre) / (the fit's σ cosθ / R), exact for pore morphology (pc ∝ σcosθ/R, `check_radius.py`); the fit's vf must equal `yarn.vf`. Or `{"pc0": …, "m": …}` |
+| `yarn.kr` | `{"model": "BrooksAndCorey", "n": …}` or `{"model": "VanGenuchten"}` (Mualem, with the pc's m; `tools/coatsTimeStep` knows both) |
+| `gap.theta0` | contact angle of the gap water on the yarn surfaces (change H) [°] |
+| `run.end`, `run.write`, `run.cores` | `endTime`, `writeInterval` [s], cores (`caseSetup` N, `--ntasks` of both job files) |
+| `solver.darcyFaceMaxDa` (optional) | only when Kpar/Δx² ≥ the template's 0.1: the builder stops otherwise (the porous faces would not be Darcy faces; validated up to 0.1 on 20 µm cells) |
+
+What it writes into the copy of the template: `theta0`, `pc0`, `m`, `relativePermeabilityModel`, `n` (and `darcyFaceMaxDa`)
+in `constant/transportProperties`, each with a comment naming the input file; the `build_fields.py` options in `Allpre`
+(`--vf` always; `--r-fibre --packing` for Gebart, `--k-par --k-perp` for given values); `endTime`, `writeInterval`;
+`caseSetup` N; `--ntasks` and `--job-name` in `job.slurm` and `job_restart.slurm`, and the header of `job.slurm`;
+`<case>.foam`; `caseInputs.json` (inputs and derived values: eps, Kpar, Kperp, Kpar/Δx², pc0, m, their sources). Everything
+else is the template's: mesh, bath, fluids (water/air, σ 0.072: the pc rescaling uses the σ and θ of the input, which should
+be the water's for a water prediction), solver keywords, initial state, the cell-count check of `job.slurm` (the yarn cells
+do not depend on vf). The template's own header comments in `Allpre` stay (they describe `vertical`); `caseInputs.json` has
+the case's values. Not run by the builder: `./Allpre`, a short laptop test, `sbatch job.slurm`.
+
+**Checked (2026-12-15):** the four cases of the section "Gap contact angle and the f256 yarn", first set up by hand, rebuilt from
+`inputs/`: dictionaries equal to the hand-made ones apart from comments and number formatting (`0.0005` for `5e-04`); `Allpre`
+of `thetaA_*` adds `--vf 0.5` (the default). Built by `Allpre` in scratch copies: `thetaA_t0` mesh and every 0/ field byte-identical
+to the hand-made build; `f256_vf050` the same except K, now Gebart at full precision (1.3632075e-12 / 2.9549162e-13 against the
+4-digit 1.363e-12 / 2.955e-13 passed by hand: 1.5e-4 relative; its smoke test above ran the 4-digit values).

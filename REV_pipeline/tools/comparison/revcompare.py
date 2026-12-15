@@ -163,7 +163,7 @@ def describe(name, m, yarns=False):
 # Quantities at every write
 
 QUANTITIES = """\
-front     [mm]   largest y of a porous cell of the yarns along y with alpha > 0.1 (absolute y)
+front     [mm]   largest y of a porous cell of the yarns along y with alpha > 0.3 (absolute y)
 h         [mm]   front - bath plane
 w_yarn    [mm3]  sum eps*alpha*V over the porous cells
 w_gap     [mm3]  sum alpha*V over the free cells of the fabric box
@@ -185,7 +185,7 @@ def per_write(m, t):
     U = read_field(f"{m['run']}/{t}/U", m["n"], vector=True)
     Umag = np.linalg.norm(U, axis=1)
     C, V, P, F, box, yid = m["C"], m["V"], m["P"], m["F"], m["box"], m["yid"]
-    wet_y = P & np.isin(yid, m["along"]) & (a > 0.1)          # wet cells of the yarns along y
+    wet_y = P & np.isin(yid, m["along"]) & (a > 0.3)          # wet cells of the yarns along y
     width = m["width"] * 1e3                                  # [mm]
     r = dict(t=float(t) * 1e3,
              front=C[wet_y, 1].max() * 1e3 if wet_y.any() else np.nan,
@@ -351,7 +351,7 @@ def plot_runs(R, first, t_end, q_fit="h_eq"):
                 ax[4].plot(s["t"], s[f"X{i}"], color=colour, lw=1.5, ls=style)
         ax[5].plot(s["t"], s["S_behind"], color=colour, lw=1.8)
     titles = ["uptake per fabric width", "equivalent saturated height h_eq (dashed: a·√t + b)",
-              "front height above the bath (yarns along y, S > 0.1)", "gap water per fabric width",
+              "front height above the bath (yarns along y, S > 0.3)", "gap water per fabric width",
               "saturation of the crossing yarns", "yarn saturation behind the front"]
     ylabels = ["uptake [mm²]", "h_eq [mm]", "h [mm]", "up_gap [mm²]", "mean S [-]", "S_behind [-]"]
     for k, a in enumerate(ax):

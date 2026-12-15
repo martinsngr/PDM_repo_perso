@@ -98,12 +98,6 @@ porousFreeFluxForce 1;
 // I : no-slip at the yarn surface (free-side viscosity, half-cell distance)
 porousFreeNoSlip 1;
 
-// Bath: change J off (no waterOnlyPatches), the N2c bath of study 2g (decided with
-// the user 2026-11-13; ../../verification/study2g_noJ/README.md): alpha fixedValue 1
-// on the inlet (Allpre, ../../tools/alphaInletFixed.py), so every flux through the
-// bath faces is booked as water, without J's closure of drained free faces (which
-// kept the gaps at the waterline dry in job 3068); the bath faces under the
-// outermost box layers are closed (bathWall, ../../tools/closeBath.sh).
 
 // Change L (of9-port 8a97d02, 2026-10-30): air kr of the porous/free Darcy faces from
 // the porous cell. Without it REV_lowpc diverged at 6.553 ms (job 3059: air pump in
