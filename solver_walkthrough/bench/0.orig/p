@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Mixture pressure (p_air - alpha*pc in porous cells, fluid pressure in free
+// cells). Same BCs as ../../../REV_pipeline/cases/vertical: open patches at
+// total pressure 0 (bath and air at rest), closed walls fixedFluxPressure.
+
+dimensions      [1 -1 -2 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    #includeEtc "caseDicts/setConstraintTypes"
+
+    "(inlet|outlet)"    // bath (x = 0) and air (x = 2 mm)
+    {
+        type            totalPressure;
+        p0              uniform 0;
+    }
+    "(top|bottom)"      // closed walls behind the yarn walls
+    {
+        type            fixedFluxPressure;
+        value           uniform 0;
+    }
+}
+
+// ************************************************************************* //

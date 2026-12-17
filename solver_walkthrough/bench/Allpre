@@ -1,0 +1,31 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+
+# Mesh and initial fields of the walkthrough bench: the 2D bench of
+# ../../meshing_strat_trial/2D_bench (thick-wall slit, 100 x 1 x 24 cells of
+# 20 um: porous wall 8 cells | free gap 8 cells | porous wall 8 cells; scalar K
+# 1e-11, eps 0.5), with the keywords and the bath of the vertical REV template
+# ../../REV_pipeline/cases/vertical: standard open BCs (totalPressure 0), J off,
+# alpha fixedValue 1 on the inlet, L on.
+# Initial state: walls dry (0.002) with the 0.2 mm wetted ramp at the inlet,
+# gap pure air except a 0.1 mm water column at the inlet.
+
+PY=${PY:-../../.venv/bin/python}
+[ -x "$PY" ] || PY=python3
+TOOLS=../../REV_pipeline/tools
+
+./clean
+rm -rf constant/polyMesh 0
+cp -r 0.orig 0
+rm -f log.blockMesh log.checkMesh log.setFields log.postProcess.writeCellCentres log.initFields
+
+runApplication blockMesh
+runApplication checkMesh
+runApplication setFields                     # eps and K of the two walls
+runApplication -s writeCellCentres postProcess -func writeCellCentres -time 0
+"$PY" $TOOLS/initFields.py --closed-patch top --closed-patch bottom --free-fill 1e-4 \
+    > log.initFields 2>&1 || { cat log.initFields; exit 1; }
+cat log.initFields
+"$PY" $TOOLS/alphaInletFixed.py .            # alpha fixedValue 1 on the inlet
+rm -f 0/C 0/Cx 0/Cy 0/Cz

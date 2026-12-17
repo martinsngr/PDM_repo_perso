@@ -1,0 +1,37 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+. ../../REV_pipeline/tools/runTools.sh
+
+# ./run [N]: hybridPorousInterFoam on the walkthrough bench, serial (~20 s).
+#   1. 0 -> 0.2 ms, writes at 0.1 and 0.2 ms (log.hybridPorousInterFoam)
+#   2. N more steps (default 3) from 0.2 ms, a write at every step
+#      (log.steps): the fields of consecutive steps, for the hand checks.
+# Needs ./Allpre first. Deletes previous results (./clean), not the mesh.
+# Logs are written in /tmp during the run (runTools.sh), moved here at the end.
+
+N=${1:-3}
+if [ ! -f constant/polyMesh/owner ] || [ ! -f 0/alpha.wetting ]; then
+    echo "ERROR: no mesh or no 0/alpha.wetting: run ./Allpre first."
+    exit 1
+fi
+./clean
+rm -f system/controlDict.steps log.steps
+
+runTmpLog log.hybridPorousInterFoam hybridPorousInterFoam || {
+    echo "ERROR: hybridPorousInterFoam failed (see log.hybridPorousInterFoam)."; exit 1; }
+
+# step 2: entries that override system/controlDict (included at its end)
+cat > system/controlDict.steps <<EOF
+endTime         1;
+writeControl    timeStep;
+writeInterval   1;
+maxSteps        $N;
+writePrecision  17;
+EOF
+runTmpLog log.steps hybridPorousInterFoam
+status=$?
+rm -f system/controlDict.steps
+[ "$status" -eq 0 ] || echo "ERROR: hybridPorousInterFoam failed (see log.steps)."
+foamListTimes
+exit $status

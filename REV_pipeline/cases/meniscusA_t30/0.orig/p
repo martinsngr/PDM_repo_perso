@@ -1,0 +1,54 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      p;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Pressure: p_air - alpha*pc in the yarns, the fluid pressure in the gaps
+// (pc = 0 there). Outside the fabric everything is at rest at 0 Pa: the bath
+// (inlet) and the air (top, bottom). totalPressure p0 0: p = 0 where fluid
+// leaves, -0.5*rho*|U|^2 where it enters. The yarn faces of the inlet are
+// saturated (alpha 1, 0/alpha.wetting), so p there is the bath water pressure.
+// No pressure difference is imposed: capillarity drives the flow, against
+// gravity. The internal value is only the first guess of the pressure solve.
+
+dimensions      [1 -1 -2 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    #includeEtc "caseDicts/setConstraintTypes"
+
+    // bath bottom (inlet, y min, under fabric and padding: tools/bathContainer.sh): water at rest, 0 Pa at the
+    // waterline 0.66 mm above it, p0 = rho g h = 1000 * 9.81 * 6.6e-4 (p is the full pressure, gravity a body force)
+    inlet
+    {
+        type            totalPressure;
+        p0              uniform 6.4746;
+    }
+    // open to air above the container walls: the z faces of the padding
+    "(top|bottom)"
+    {
+        type            totalPressure;
+        p0              uniform 0;
+    }
+    // closed walls: the far end (outlet, y max) and the container below y 0.827 mm (containerWall)
+    "(outlet|containerWall)"
+    {
+        type            fixedFluxPressure;
+        value           uniform 0;
+    }
+}
+
+// ************************************************************************* //

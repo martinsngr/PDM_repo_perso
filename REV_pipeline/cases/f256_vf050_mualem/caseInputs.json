@@ -1,0 +1,47 @@
+{
+  "inputs": {
+    "template": "vertical",
+    "description": "f256_vf050 with the Mualem kr (Van Genuchten kr with the pc's m: the consistent pore-morphology pair of Maier et al. 2025) instead of Brooks-Corey n 3: the kr law against the shape of the saturation profile (Parada's sharp fronts), README section 'Gap contact angle and the f256 yarn'.",
+    "yarn": {
+      "vf": 0.5,
+      "r_fibre": 4.25e-06,
+      "packing": "hex",
+      "K": "gebart",
+      "pc": {
+        "fit": "f256_vf050_relax",
+        "sigma": 0.0412,
+        "theta_fibre": 36
+      },
+      "kr": {
+        "model": "VanGenuchten"
+      }
+    },
+    "gap": {
+      "theta0": 60
+    },
+    "run": {
+      "end": 0.06,
+      "write": 0.001,
+      "cores": 8
+    }
+  },
+  "derived": {
+    "eps_yarn": 0.5,
+    "K_source": "Gebart (hex, vf 0.5, r_fibre 4.25e-06 m)",
+    "Kpar": 1.3632075471698112e-12,
+    "Kperp": 2.9549162459839474e-13,
+    "pc0": 6639.960855490279,
+    "m": 0.6556706630028983,
+    "pc_source": "pore-morphology fit f256_vf050_relax (R 4.25 um, vf 0.5, sigma 0.0412, theta 36 deg: pc0 6640.0 Pa, m 0.6557) x 1.0000 (sigma 0.0412, theta_fibre 36 deg, r_fibre 4.25e-06 m)",
+    "Da_max": 0.0034080188679245275,
+    "geometry": {
+      "summary": "template geometry (PW-22-15-0.4-0.5.stl, rev_domain_midbath.json)",
+      "stl": "../../geometry/Textiles/PW-22-15-0.4-0.5.stl",
+      "domain": "../../geometry/rev_domain_midbath.json",
+      "shift_m": 0.0,
+      "cells": 242060,
+      "porous": 78489,
+      "free": 163571
+    }
+  }
+}

@@ -71,4 +71,3 @@ Status: **exists**.
 ### 1D and single yarn (`trialWicking/`)
 - `animation wicking/animation_wicking.*.png`: frames of a wicking animation.
 - `wickingFront.ipynb`: front against √t, profiles, p_air / p_water (figures inside the notebook).
-Status: **exists**.

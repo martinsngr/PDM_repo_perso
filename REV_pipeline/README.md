@@ -458,12 +458,183 @@ the gap pull), 30° is if it passes. G3–G4: the size of the θ0 effect on the 
 angle at the yarn surface an input to measure, as pc(S) and K. F1 inside its range: the 1D Richards ratio carries a change of the
 yarn set into the REV, so the fabric-scale 1D model can take measured yarn sets with one weave factor; outside: the weave factor
 depends on the yarn set and every set needs a REV run.
+- **Run:** `thetaA_t30` only (user, 2026-12-15: one run, the angle whose outcome is least predictable; `thetaA_t60` next if its gap
+  water passes crossing yarn 6, for the uptake ratio): job 2022 on mini01 (8 cores, 16G; mini01 runs `4bb5d2e` since 2026-11-06),
+  submitted 2026-12-15 next to another user's two 16-core jobs; result below. **2026-12-16 (user): `f256_vf050` job 3290 on mini03
+  and `thetaA_t60` job 2023 on mini01, 8 cores each** (predictions P1–P9 below). `thetaA_t0` built, not submitted.
 - **Smoke tests (laptop, scratch copies of `thetaA_t0` and `f256_vf050`, 4 cores, installed `4bb5d2e`, after the predictions):**
   `Allpre` as the template (242,060 cells, porous 78,489, free 163,571, `bathWall` 182 faces, Mesh OK; `f256_vf050`: K given
   1.363e-12 / 2.955e-13, ratio 4.61); L active, all 39,115 porous/free faces Darcy faces (both). `thetaA_t0` 10 µs, 50 steps: dt
   2.66e-7 s at the Coats limit (dSmax 1.15e-6, capillary waves 1.49e-6), α in [−3e-19, 1.002], free max |U| 3.2 m/s,
   imbalance 2e-24 m³, 1.57 s per step. `f256_vf050` 30 µs, 43 steps: dt 1.40e-6 s at the capillary-wave limit (Coats 2.35e-6,
   dSmax 3.0e-6), α in [−4e-19, 1.0000], free max |U| 2.2 m/s, imbalance 2e-24 m³, 1.73 s per step (60 ms ≈ 43,000 steps).
+
+- **Result `thetaA_t30` (job 2022, mini01, 8 cores, 10.0 h; fetched to `~/PDM_results/REV_pipeline_thetaA_t30`, includes repointed,
+  0/C and 0/V written; analysed 2026-12-16 with `tools/check.py`, `../verification/study2d_gapRise/connected.py`,
+  `tools/comparison/revcompare.py`, against `N2c_full` (60°, scalar K, N2c bath, same mesh) and `tensorA` (60°, same K, J bath);
+  no `thetaA_t60` run):**
+  - Run: 20 ms, no stopGuard; α in [−8e-20, 1.0001]; imbalance ≤ 1.7e-17 m³; dt at the Coats limit (mean per 2 ms 2.34–2.77e-7 s).
+  - Velocities: free max |U| at the writes 7.5 / 4.5 m/s at 0.5 / 1 ms, 1.6–3.7 m/s from 1.5 ms; implied by the log (all cells, every
+    100th step) 10.6 m/s at 0–2 ms, 4.4–5.7 m/s after. From 2.5 ms the fastest free cell sits in the padding (z −0.121 / +0.262
+    mm, y 0.34–0.94 mm): the water leaving through top/bottom, not a pump site at a yarn corner.
+  - **Leak: the padding floods and pours out through the open top/bottom faces.** Lost 0.3 / 1.8 / 12.9 / 48 / 67 / 85 % of the
+    bath inflow by 2 / 3 / 5 / 7.5 / 10 / 20 ms (`N2c_full` 0.6 / 0.4 / 0.5 / 0.7 / 0.8 / 3.0 %); from 10 ms ~97 % of the inflow
+    leaves again (bath in ~10,000 cell volumes per 0.5 ms, ~9,700 out), half through each face. Padding cells with water 91 at
+    1.5 ms, 4,970 at 5 ms, ~10,900 from 10 ms: all three padding layers on both sides, over the whole width, from the bath plane
+    to y 0.78 mm. The water leaves as a body of water (88–94 % of the outgoing water through faces whose cell has α > 0.5; cell p
+    −40 to −55 Pa against the faces' 0 Pa), y 0.33–0.9 mm; air crosses the same faces at ±1.4–1.7e-7 m³/s. Not known: what drives
+    the water out against that pressure difference (an open face carries no meniscus: α `inletOutlet` is zeroGradient on outflow).
+    `B_full` (study 2e) lost 86 % the same way (padding filled from the bath beneath it); here the padding is fed from the fabric
+    box, with the bath faces under it closed.
+  - Gaps: connected water top 0.664 / 0.825 / 0.885 / 0.945 / 0.965 / 0.965 mm at 1 / 2 / 5 / 10 / 15 / 20 ms (`N2c_full` 0.383 /
+    0.383 / 0.444 / 0.544 / 0.805 / 0.825), rows ≥ 50 % connected water up to 0.845 mm from 15 ms: past the opening above crossing
+    yarn 6 (0.84 mm) by 5 ms, then stopped below crossing yarn 7 (1.16 mm) from 10 ms; isolated pockets up to 1.51 mm. Gap water in
+    the box per fabric width 0.073 mm² at 20 ms, flat from 10 ms (`N2c_full` 0.026, `tensorA` 0.0008).
+  - Yarns: yarn water per width 0.111 at 20 ms (`N2c_full` 0.106 (scalar K), `tensorA` 0.088: ×1.26); h_eq fit 2–20 ms a 11.07
+    mm/√s, b 0.13 mm, n 0.51 (`N2c_full` 11.30 / 0.02 / 0.56, `tensorA` 9.01 / 0.07 / 0.51); y-yarn front 2.649 mm at 20 ms.
+    Not attributable to θ0: the flooded padding wets the fabric's outer faces near the bath, and no `thetaA_t60` twin exists.
+  - Scoring: G1 passes (20 ms, α, imbalance, dt). G2 passes (≤ 3.7 m/s at the writes from 2 ms, ≤ 6). G3 passes (past 0.84 mm by 5
+    ms). G4, G5 not scorable (no `thetaA_t60`). G6 fails (85 % lost against ≤ 15 % for 0°, ≤ 5 % for 60°).
+  - Reading: at 30° the pump stays below the 60° level of job 3058 / `Bbox_full`; the limit is the boundary: the 60 µm padding with
+    open faces cannot hold the water that a 30° angle draws along the fabric surface. The θ0 effect on the uptake is not measured by
+    this run.
+- **Predictions for `thetaA_t60` and `f256_vf050` (written 2026-12-16, before the runs; after the `thetaA_t30` result).** G1–G6
+  and F1–F2 above stay as written; these add numbers. References: `tensorA` (same K, J bath), the scalar pair job 3068 (J) /
+  `N2c_full` (N2c), whose yarn-water ratio N2c/J is 1.047 / 1.060 / 1.082 at 5 / 10 / 20 ms and h_eq rate ratio (2–20 ms) 1.114
+  (`revcompare.py`: `up_yarn`, `up_gap`, `w_pad`, `h_eq`, per fabric width; `uptake` includes the padding water).
+  - **`thetaA_t60`** (`tensorA` on the N2c bath):
+    - P1 run: 20 ms, no stopGuard; α ≤ 1.02; dt 2.5–2.9e-7 s at the Coats limit; ~10–14 h on 8 cores (`thetaA_t30` 10.0 h on mini01).
+    - P2 velocities: free max |U| at the writes ≤ 3 m/s from 2 ms (up to 15 m/s at 0.5–1 ms accepted: `N2c_full` 14.4 at 0.5 ms).
+    - P3 leak: lost through top/bottom ≤ 5 % of the bath inflow at 20 ms (`N2c_full` 3.0 %); padding water ≤ 1 % of the water above
+      the bath (`N2c_full` 0.3 %, `thetaA_t30` 21 %).
+    - P4 yarns: `up_yarn` = `tensorA` × the scalar N2c/J ratio: 0.0485 / 0.0668 / 0.0950 mm² at 5 / 10 / 20 ms, within ±6 %; h_eq
+      rate (fit 2–20 ms) 9.5–10.6 mm/√s (`tensorA` 9.01 × 1.114 = 10.0).
+    - P5 gaps: connected gap water top at 20 ms 0.75–0.84 mm (below the opening above crossing yarn 6, as `N2c_full` 0.825); `up_gap`
+      0.015–0.045 mm² at 20 ms (`N2c_full` 0.026; the yarn flanks facing the gaps have Kperp here, so they drain the gaps more
+      slowly: more rather than less).
+    - P6 against `thetaA_t30` (G4, G5 scorable now): at 20 ms `up_yarn` t30/t60 1.05–1.30 (expected ~1.16 from P4), `up_gap`
+      t30/t60 1.5–5 (0.073 against P5); connected gap top t30 − t60 ≥ +0.1 mm (0.965 against P5). The t30 values carry its leak.
+  - **`f256_vf050`** (60 ms; Kpar ×0.136, pc 1.5× at S 0.9 and 2.3× at S 0.99; against `thetaA_t60`):
+    - P7 run: 60 ms, no stopGuard; dt 1.2–1.5e-6 s at the capillary-wave limit after the start; ~6–9 h on 8 cores (~43,000 steps;
+      `thetaA_t30` 0.49 s per step on mini01); free max |U| ≤ 3 m/s at the writes from 2 ms; lost through top/bottom ≤ 5 % of the
+      bath inflow at 60 ms.
+    - P8 yarns (F1 in `up_yarn` terms): h_eq rate fit 5–60 ms 0.30–0.45 × `thetaA_t60`'s 2–20 ms rate (1D Richards 0.385); y-yarn
+      front 1.4–2.0 mm (absolute y) at 60 ms, closed end not reached.
+    - P9 gaps, the yarn's effect on the gap water (the least sure; two effects of opposite sign): the yarn water pressure near the
+      bath is about −(qμ/K)·y, ×2.8 more negative than the template's at the same time (q ×0.385, K ×0.136), which drains gap
+      menisci not fed by the bath lower (×0.35 the height); but the flank drain flux from a gap into the yarn scales with q (×0.385),
+      so bath-fed gaps lose water more slowly. Prediction: the bath-fed connected water reaches the same geometric stop as
+      `thetaA_t60` (top 0.75–0.84 mm by 60 ms, within 0.1 mm of P5), `up_gap` at 20 ms 0.8–2 × `thetaA_t60`'s (the slow drain
+      dominates in the bath-fed gaps); isolated gap water above 0.84 mm (α > 0.5) fewer than in `thetaA_t60` at equal times (its
+      S_eq for the gaps is Se 0.9997–0.99996 against 0.996–0.9989).
+  - **Reading:** P4 inside: the N2c/J ratio carries over from scalar to tensor K, so the bath effect on w is one number. P9: if the
+    f256 gaps hold more water than the template's, the yarn acts on the bath-fed gaps through its flow (drain rate), not through
+    its pc curve; if less, through the suction near the bath. Either way the yarn inputs, not only θ0, set the waterline gap
+    water.
+- **`f256_vf050_mualem` (set up 2026-12-16, user; `inputs/f256_vf050_mualem.json`): `f256_vf050` with the Mualem kr** (the library's
+  Van Genuchten kr with the pc's m, 0.6557: the consistent pore-morphology pair of Maier et al. 2025) instead of Brooks-Corey n 3;
+  everything else identical (`transportProperties` differs only in `relativePermeabilityModel`). Why: Parada's PET/PA profiles are
+  flat behind a sharp front, while the template inputs give a diffuse profile (`tensorA`'s y-yarns at 20 ms: row-mean S 0.95 /
+  0.76 / 0.41 at 1/4, 1/2, 3/4 of the S-0.1 front, = 1D Richards with the same inputs 0.91 / 0.74 / 0.47); in 1D Richards the
+  kr law sets most of the shape (horizontal, self-similar; S at half the S-0.1 front / mean S behind it / front at S 0.5 over
+  front at S 0.1): template 0.74 / 0.68 / 0.73, f256 pc + Brooks-Corey n 3 0.85 / 0.77 / 0.84, f256 pc + Mualem 0.91 / 0.84 /
+  0.93 (Maier's m 0.77 with Mualem the same). Script in the 2026-12-16 session scratchpad (`frontShape.py`, `krRate.py`, not kept).
+  Smoke test (laptop, 4 cores, 30 us, 48 steps): no stopGuard, kr model VanGenuchten selected, dt 1.08e-6 s at the Coats limit
+  (`f256_vf050` 1.40e-6 at the capillary-wave limit), alpha porous [0.002, 0.996], free max |U| 2.2 m/s, budget closed
+  (1.7e-24 m3); 1.82 s per step on 4 laptop cores. Not submitted (no free cores, 2026-12-16).
+  **Predictions (2026-12-16, before the run; against `f256_vf050`, same times):**
+    - P10 run: 60 ms without stopGuard; dt 0.9-1.3e-6 s (Coats or capillary-wave limit); ~6-10 h on 8 cores; free max |U| <= 3 m/s
+      at the writes from 2 ms; lost through top/bottom <= 5 % of the bath inflow.
+    - P11 rate: 1D Richards with the same K and pc gives Mualem / Brooks-Corey 0.81 in uptake and 0.74 in the S-0.1 front
+      (Mualem conducts less at low S); predicted `up_yarn` ratio 0.75-0.87 from 10 ms, y-yarn S-0.1 front ratio 0.65-0.82.
+    - P12 shape (the point of the run): the y-yarn row-mean profile sharper, S at half the S-0.1 front 0.86-0.95 (`f256_vf050`
+      predicted 0.80-0.90), front at S 0.5 over front at S 0.1 >= 0.88 (`f256_vf050` 0.78-0.88), at every write from 10 ms; mean
+      S behind the S-0.1 front 0.78-0.88 (`f256_vf050` 0.72-0.82).
+  **Reading:** P12 inside = the REV keeps the 1D shape, so a sharp measured front (Parada) points to a Mualem-type kr, and the
+  shape is a test of the yarn kr that weighing plus a front camera can give (mean S behind the front); P11 sets how much the kr
+  law changes the rate itself, at fixed pc and K.
+### Meniscus case: a tall, narrow REV in a container (`meniscus`, `meniscusA_t30`, set up 2026-12-16)
+
+**Why (user, 2026-12-16):** every bath imposed as a boundary condition on the fabric leaked, sloshed or cut the gaps off
+(J, N2c, study 2e, `thetaA_t30`): the outer meniscus of a dipped strip (on a vertical plate h = l_c sqrt(2(1 - sin theta)),
+l_c = 2.7 mm: 1.4 mm at 60 deg, 2.7 mm at 30 deg) does not fit in 60 um of padding beside the fabric. Instead of imitating
+the waterline, simulate it: a narrow strip of fabric, tall enough to reach above the outer meniscus, standing in a bath
+inside a container wide enough to hold the meniscus. Question: the outer meniscus at the waterline, and whether the gap
+water rises between the yarns above it.
+
+**Set-up (template `cases/meniscus`, its `Allpre` header has the details):**
+- Geometry: `geometry/Textiles/PW-22-15-0.4-0.5-tall.stl`, the plain weave of the vertical runs lengthened by one copy
+  shifted by two weave periods (2.667 mm) with `geometry/tile_stl.py`: the warps are cut at y 3.1 mm and closed by a flat
+  cap (original below, copy above), so no yarn is counted twice; 19 closed bodies, y -0.667 to 6.0 mm. Box
+  `geometry/rev_domain_PWtall_meniscus.json`: one x period (2 warps, 0.909 mm, cyclic), y -0.333 to 5.667 mm (mid-gap
+  to mid-gap: the weft at y 0 under water, 8 crossing yarns above the waterline), z the fabric box of the vertical runs.
+- Mesh: 20 um cells in the box (45 x 300 x 14), 17 free layers per side growing x1.3 away from the fabric
+  (`build_fields.py --zpad 17 --zpad-grow 1.3`, new option: 5.74 mm per side, about 2 l_c; outermost cell 1.34 mm; cells
+  20 um along y everywhere). 648,000 cells (87,690 porous).
+- Bath under everything, 0.66 mm deep (33 rows): waterline at y 0.327 mm, in the middle of the gap above the submerged
+  weft. `tools/bathContainer.sh` (new): `inletPad` joined to `inlet` (the whole bottom fed, water at rest, p0 = rho g h =
+  6.4746 Pa so that p = 0 at the waterline; alpha `fixedValue 1`, J off), the outer z faces of the padding closed below
+  y 0.827 mm (patch `containerWall`, 0.5 mm above the waterline) and open to air above it (`bottom`, `top`); far end
+  (`outlet`, y 5.667 mm) closed.
+- Initial state: every free cell below the waterline water (padding included), yarns 0.99 below it, the 0.2 mm ramp to
+  0.002 above it (no dry yarn against bath water, study 2f), free cells above air.
+- Yarns as `tensorA` (Kpar 1e-11, Kperp 2.2e-12; Van Genuchten pc0 5000 Pa, m 0.5; Brooks-Corey n 3), theta0 30 deg (user,
+  2026-12-16), L on. 60 ms, writes every 1 ms, 16 cores.
+
+**Checks on the laptop (2026-12-16):**
+- `build_fields.py` without `--zpad-grow`: `0/` and `system/blockMeshDict` of the `vertical` template byte-identical to
+  the previous script.
+- Tall STL: the two sides of every cut add up to the warp volume (relative 2e-16); periodic in x within 0.72 um (as the
+  original); yarn volume per y row across the 3.1 mm joint equal to the row one weave period lower within 0.3 % (the same
+  scatter, 4.6 % at most, below, across and above the joint: rows of 20 um do not line up with the 1.333 mm period); no
+  yarn in the padding; 2,049 cells where yarns overlap (the REV: 1,836, scaling with the box).
+- `Allpre` (75 s): checkMesh OK (max aspect ratio 67 in the outer padding, non-orthogonality 0); inlet 2,160 faces (the
+  whole bottom: 160 porous, 2,000 free), `containerWall` 5,220 (58 rows per side), `bottom`/`top` 10,890 each; 61,584
+  free water cells below the waterline (exactly the free cells of the 33 rows); yarn alpha 0.99 below it, 0.94 / 0.74 /
+  0.45 / 0.05 / 0.002 at 0.337 / 0.377 / 0.437 / 0.517 / 0.577 mm.
+
+**Predictions for `meniscusA_t30` (written 2026-12-16, before any run; heights above the waterline y 0.327 mm):**
+- M1 (stability): 60 ms without stopGuard; alpha within [-1e-4, 1.01]; water budget closed (|imbalance| < 1e-15 m3);
+  dt at the Coats limit, 2.4-2.9e-7 s (`tensorA` 2.4-2.8e-7).
+- M2 (outer meniscus): the free water beside the fabric (padding cells next to the box) climbs the fabric faces to >= 1.8 mm
+  by 20 ms and sits at 2.0-3.5 mm at 40-60 ms (a smooth wetting plate at 30 deg: 2.7 mm; the fabric face is rough and
+  porous, its pores filling ahead of the contact line could lift it; container at about 2 l_c lowers it slightly). It may
+  oscillate: inertial time sqrt(rho l_c^3 / sigma) = 17 ms, viscous damping of an l_c wave ~0.1 s.
+- M3 (bath and leak): the bath level at the container walls (z = +-5.8 mm) within +-40 um of the waterline at every write
+  from 5 ms; water lost through the open faces (`bottom`, `top`) < 1 % of the bath inflow by 60 ms (fails at >= 5 %).
+- M4 (gaps, the least sure): the gaps facing the outer water fill up to about the outer meniscus height; above it the gap
+  water connected to the bath stops below a crossing yarn, its top <= outer meniscus top + 0.7 mm at 60 ms (as `thetaA_t30`
+  and `N2c_full`: stopped below a crossing yarn). Fails if it reaches two crossing yarns above the meniscus top.
+- M5 (yarns): the y-yarn front (alpha > 0.1) passes the outer meniscus top by 20 ms (the yarns there take water from the
+  outer water through their faces, as in the horizontal runs within ~1-2 ms), then wicks on at about `tensorA`'s rate
+  (h = k sqrt(t - t0), k 12-15 mm/sqrt(s)); front >= 4.0 mm at 60 ms, the closed end (5.34 mm) reached between 45 and 90 ms.
+- M6 (velocities): free |U| at the writes <= 3 m/s from 5 ms (`thetaA_t30` <= 3.7 m/s); fails at >= 10 m/s at three writes.
+**Smoke test (laptop, 2026-12-16, scratch copy of `meniscus`, 4 cores, 5 us, 31 steps, installed `4bb5d2e`):** no stopGuard; J off,
+L on, tensor K read, all 44,014 porous/free faces Darcy faces; dt 2.74e-7 s at the Coats limit from step 4 (dSmax 8.3e-7, capillary
+waves 1.5e-6); water budget closed (imbalance -1.4e-21 m3 on 7.0e-9 m3); alpha porous [0.002, 0.995], free [-4e-19, 1.0002];
+fastest cell 2.66 m/s, a partly filled gap cell just above the waterline (y 0.357 mm, alpha 0.05), the 85 free cells above
+1 m/s all in the waterline rows inside the fabric (start transient while the waterline menisci form; the 0 deg REV smoke
+test: 3.2 m/s at 10 us). 3.95 s per step on 4 laptop cores (the REV 1.57: x2.5 for x2.7 the cells).
+**Cost (estimate):** ~219,000 steps for 60 ms at 2.74e-7 s; ~0.6-0.9 s per step on 16 cluster cores (`thetaA_t30` 0.46 s on 8
+cores for 242k cells) -> ~37-55 h, inside the 72 h walltime (on 8 cores ~75 h: it would need `job_restart.slurm`). Memory
+~4-5 GB (16G requested). Disk: 60 writes of ~140 MB plus the `processor*` copies, ~17 GB on the cluster.
+**`meniscusA_t30`** made by `tools/makeCase.py` from `inputs/meniscusA_t30.json` (template `meniscus`; same mesh counts, checked
+by its `job.slurm`). Not submitted. **2026-12-17: set to 8 cores** (user: only 8 free; `inputs/meniscusA_t30.json` cores 8,
+`makeCase.py meniscusA_t30 --force`: only `N` in `caseSetup` and `--ntasks` in both job files change; the case rebuilt in a scratch
+copy, 71 s, checkMesh OK, counts as above): ~1.2–1.3 s per step (`thetaA_t30` 0.46–0.49 s on 8 cores × 2.7 the cells), ~75–80 h for
+60 ms, past the 72 h walltime: `--time` raised to 120 h in both job files (user; margin for a loaded node, where the tensor
+runs took ~45 % more per step; not written by `makeCase.py`, so a `--force` rebuild sets it back to the template's 72 h).
+Writes every 2 ms instead of 1 ms (user, same day: 30 writes, ~8.5 GB on the cluster with the `processor*` copies instead of
+~17 GB; `waterBudget.csv` still integrates every step, one row per write; set by hand in `inputs/meniscusA_t30.json`,
+`caseInputs.json`, `system/controlDict` and the `job.slurm` header, not by `makeCase.py`, to keep the 120 h). Needs
+committed and pulled: `geometry/tile_stl.py`, `geometry/Textiles/PW-22-15-0.4-0.5-tall.stl`,
+`geometry/rev_domain_PWtall_meniscus.json`, `tools/build_fields.py` (`--zpad-grow`), `tools/bathContainer.sh`, `cases/meniscus`,
+`cases/meniscusA_t30`, `inputs/meniscusA_t30.json`. Pulling them does not touch the running jobs (no function object changed,
+their case folders unchanged).
+Reading: M2 and M3 test the container (does the outer meniscus form, does the water stay in); M4 is the user's question
+(do the gaps rise between the yarns above the meniscus?); M5 compares the yarns with a real waterline against the N2c bath.
+One x period (2 warps, cyclic): the strip is infinitely wide in x, so the outer meniscus is that of a plate, as for a strip
+wider than a few l_c; 20 um cells resolve the meniscus near the fabric, the padding cells grow to 1.34 mm far from it.
 
 ### Horizontal: resolved by a wet contact zone (2026-11-09, `../verification/study2f_horizontalAir/`)
 The dry start below fails because a dry yarn cell touching bath water gets the Van Genuchten dry-end capillary pressure (2.5 MPa at
@@ -709,15 +880,19 @@ One input file per case, `inputs/<case>.json`; one command, from `REV_pipeline/`
 | `gap.theta0` | contact angle of the gap water on the yarn surfaces (change H) [°] |
 | `run.end`, `run.write`, `run.cores` | `endTime`, `writeInterval` [s], cores (`caseSetup` N, `--ntasks` of both job files) |
 | `solver.darcyFaceMaxDa` (optional) | only when Kpar/Δx² ≥ the template's 0.1: the builder stops otherwise (the porous faces would not be Darcy faces; validated up to 0.1 on 20 µm cells) |
+| `geometry` (optional) | `{"stl": "Textiles/<file>.stl", "domain": "rev_domain_<X>.json", "mid_gap": true}`, paths in `geometry/`; without it the template's STL and box. `domain`: the box of `inspect_stl.py` for that STL. `mid_gap` (wicking along y): the box moved along y by half the crossing-yarn spacing, so that the bath plane lies in the middle of a gap; `true` reads the crossing yarns per cm from the STL name `<weave>-<D1>-<D2>-…` (D2), a number gives them. The shift is L_y / (2 n), n the whole number of spacings in the box: it reproduces `rev_domain_midbath.json` and `rev_domain_TW_midbath.json` exactly. Written to `cases/<case>/rev_domain.json` (`Allpre`: `--domain rev_domain.json`) |
 
 What it writes into the copy of the template: `theta0`, `pc0`, `m`, `relativePermeabilityModel`, `n` (and `darcyFaceMaxDa`)
 in `constant/transportProperties`, each with a comment naming the input file; the `build_fields.py` options in `Allpre`
 (`--vf` always; `--r-fibre --packing` for Gebart, `--k-par --k-perp` for given values); `endTime`, `writeInterval`;
 `caseSetup` N; `--ntasks` and `--job-name` in `job.slurm` and `job_restart.slurm`, and the header of `job.slurm`;
-`<case>.foam`; `caseInputs.json` (inputs and derived values: eps, Kpar, Kperp, Kpar/Δx², pc0, m, their sources). Everything
-else is the template's: mesh, bath, fluids (water/air, σ 0.072: the pc rescaling uses the σ and θ of the input, which should
-be the water's for a water prediction), solver keywords, initial state, the cell-count check of `job.slurm` (the yarn cells
-do not depend on vf). The template's own header comments in `Allpre` stay (they describe `vertical`); `caseInputs.json` has
+`<case>.foam`; `caseInputs.json` (inputs and derived values: eps, Kpar, Kperp, Kpar/Δx², pc0, m, their sources, geometry, cell
+counts); with `geometry`, `--stl`/`--domain` in `Allpre` (and `rev_domain.json` with `mid_gap`). It runs `build_fields.py` once on
+the case's own `Allpre` line into a temporary folder (~15 s): the porous and free cell counts go into the check of `job.slurm`
+(the job stops if its build differs), and the K written must equal the inputs'. With `geometry` it also checks that the box was
+made from that STL, that the STL covers the box in x and y, and runs `geometry/stl_periodicity.py` (warning above 5 µm). Everything
+else is the template's: bath, fluids (water/air, σ 0.072: the pc rescaling uses the σ and θ of the input, which should
+be the water's for a water prediction), solver keywords, initial state. The template's own header comments in `Allpre` stay (they describe `vertical`); `caseInputs.json` has
 the case's values. Not run by the builder: `./Allpre`, a short laptop test, `sbatch job.slurm`.
 
 **Checked (2026-12-15):** the four cases of the section "Gap contact angle and the f256 yarn", first set up by hand, rebuilt from
@@ -725,3 +900,23 @@ the case's values. Not run by the builder: `./Allpre`, a short laptop test, `sba
 of `thetaA_*` adds `--vf 0.5` (the default). Built by `Allpre` in scratch copies: `thetaA_t0` mesh and every 0/ field byte-identical
 to the hand-made build; `f256_vf050` the same except K, now Gebart at full precision (1.3632075e-12 / 2.9549162e-13 against the
 4-digit 1.363e-12 / 2.955e-13 passed by hand: 1.5e-4 relative; its smoke test above ran the 4-digit values).
+**Geometry block (added the same day):** the four cases rebuilt: counts 78,489 / 163,571 (242,060 cells) as before, the
+dictionaries unchanged apart from the geometry line and the count comment of `job.slurm` (the committed folders were put
+back as they were: `thetaA_t30` runs from them). A throwaway twill case (`TW-22-15-0.4-0.5.stl`, `rev_domain_TW.json`,
+`mid_gap: true`): `rev_domain.json` byte-identical in its box to `rev_domain_TW_midbath.json`, counts 75,936 / 178,227 (254,163
+cells, as `twillA`), STL periodic within 0.55 µm; its `Allpre` built the mesh (checkMesh OK) and the job's count check passes.
+Stops tested: an already shifted box with `mid_gap`, a box made from another STL, a box that is not a whole number of
+spacings (14 per cm), a missing STL; none creates a folder.
+**Found with the twill, and changed (user, 2026-12-15): the N2c bath on a weave with yarn at the outer layers.** `closeBath.sh`
+closed every bath face under the outermost box layer on each side; in the twill 14 of the 91 first-row cells of the bottom box
+layer are yarn (none in the top one; the plain weave has none in either), so it stopped ("a closed bath face lies under a yarn
+cell"), and `Allpre` went on without it. Now: `closeBath.sh` closes only the faces under the free cells of those rows (topoSet:
+`fieldToCell` eps ≤ 0.99, then `delete` of their faces); the yarn faces stay in `inlet` and feed their yarn as every other yarn
+face of the bath plane (the closure was for the air-rich free bath-surface cells next to the padding). Its check: `bathWall` is
+exactly the faces under the free first-row cells of the closed layers, and every yarn cell there keeps its bath face. `Allpre`
+of `vertical`: `closeBath.sh || exit 1`. Checked: plain weave (`vertical`) built with the old and the new script, mesh and every
+0/ field byte-identical (182 faces); twill test case: `bathWall` 168 faces, 14 yarn faces left in `inlet` (1,197 faces: 322
+porous, 875 free), checkMesh OK, the 0/ fields get their `bathWall` entry, the job's count check passes. Not run: whether the
+circulation of `N2c_full` moves one layer in on the twill too; its top has four box layers without yarn in the first row
+(layers 11–14), the plain weave's outer layers were 94–97 % free: possibly a larger leak than `N2c_full`'s 5.7 %. The `Allpre`
+of `thetaA_*`, `f256_vf050` (copied before the change) still call it without `|| exit 1` (their bath is unchanged).

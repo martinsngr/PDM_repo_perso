@@ -93,6 +93,20 @@ def fit_many(df, n_bins, n_draws):    # the balanced sampling + fit repeated wit
         n_list.append(n)
     return np.array(pc0_list), np.array(n_list)
 
+def mean_pc_at_S(S_list, pc_list, S_grid) : 
+    log10_pc =[]
+    for S, pc in zip(S_list, pc_list):
+        index = np.searchsorted(S, S_grid, side="left")  #returns, for every s at once, the first index with S[j] ≥ s.
+        pressures = pc[index]
+        log10_pc.append(np.log10(pressures)) 
+    return np.mean(log10_pc, axis=0)
+
+def fit_mean_pc(S_list, pc_list, S_grid): 
+    log10pc = mean_pc_at_S(S_list=S_list, pc_list=pc_list, S_grid=S_grid)
+    df = pd.DataFrame({"S": S_grid, "log_pc":log10pc})
+    pc0, n = fit_vg(df)
+    return pc0, n, log10pc
+
 
 
 if __name__ == "__main__":
@@ -125,6 +139,16 @@ if __name__ == "__main__":
     print(f"  pc0 = {pc0:.0f} +- {pc0s.std():.0f} Pa (Maier {pc0_M:.0f}, {100*(pc0/pc0_M - 1):+.1f} %)")
     print(f"  n   = {n:.3f} +- {ns.std():.3f}    (Maier {n_M:.2f}, {100*(n/n_M - 1):+.1f} %)")
 
+    # mean pc at a given S, on a uniform S grid
+    S_grid = (np.arange(100) + 0.5) / 100        # centres of 100 equal S bins (0.005 ... 0.995): equal weight in S, inside (0, 1)
+    pc0_a, n_a, log_pc_a = fit_mean_pc(S_list, pc_list, S_grid) 
+    show = [10, 50, 90]                          # grid points S 0.105, 0.505, 0.905
+    print("  S                      " + "".join(f"{s:>8.3f}" for s in S_grid[show]))
+    print("  (a) mean pc [Pa]       " + "".join(f"{p:8.0f}" for p in 10**log_pc_a[show]))
+    print("  balanced fit pc [Pa]   " + "".join(f"{p:8.0f}" for p in 10**vg_log_pc(S_grid[show], pc0, n)))
+    print(pc0_a,n_a)
+    #
     fits = [(f"My fit, {n_bins} bins, mean of {n_draws} draws", pc0, n, "tab:blue", "-"),
-            ("Maier Table 4", pc0_M, n_M, "tab:orange", "--")]
+            ("Maier Table 4", pc0_M, n_M, "tab:orange", "--"),
+            ("Fit based on average value of Pc at each S", pc0_a, n_a, "tab:green", "-")]
     plot_clouds(S_list=S_list, pc_list=pc_list, config_name=config_name, sample=sample, fits=fits)

@@ -1,0 +1,12 @@
+{
+  "template": "meniscus",
+  "description": "Tall, narrow REV (one x period, 8 crossing yarns above the waterline) standing in a bath inside a container: outer meniscus at the waterline and the gap rise above it; tensorA yarns, gap angle 30 deg. README section 'Meniscus case'.",
+  "yarn": {
+    "vf": 0.5,
+    "K": {"par": 1e-11, "perp": 2.2e-12},
+    "pc": {"pc0": 5000, "m": 0.5},
+    "kr": {"model": "BrooksAndCorey", "n": 3}
+  },
+  "gap": {"theta0": 30},
+  "run": {"end": 0.06, "write": 2e-3, "cores": 8}
+}

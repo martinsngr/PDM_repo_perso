@@ -109,3 +109,7 @@ REV_pipeline/cases/*/constant/K
 parametrization/poreMorphology/figures/
 # pore morphology: per-REV curves written by ensemble.py (regenerable, one folder per configuration; user 2026-11-24)
 parametrization/poreMorphology/results/
+# solver walkthrough: bench outputs (rebuilt by ./Allpre and ./run)
+solver_walkthrough/bench/0/
+solver_walkthrough/bench/*.csv
+solver_walkthrough/bench/system/controlDict.steps

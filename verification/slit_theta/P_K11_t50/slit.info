@@ -1,0 +1,14 @@
+walls porous
+w 8
+theta 50
+K 1e-11
+NW 8
+nz 24
+fill 0.0001
+inletAlpha inletOutlet
+inlet total
+wallEnd 3
+solver hybridPorousInterFoamH
+set -
+alphaScheme bench
+alphaSubCycles bench

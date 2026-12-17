@@ -1,7 +1,7 @@
 # Wicking cases — 1D, single yarn, fabric REV
 
 Setups, results and open work of the cases in `trialWicking/` (1D column and single yarn, impesFoam and
-hybridPorousInterFoam) and `meshing_strat_trial/` (fabric REV, 2D bench, slit tests). Last updated 2026-11-20.
+hybridPorousInterFoam) and `meshing_strat_trial/` (fabric REV, 2D bench, slit tests). Last updated 2026-12-09.
 Companion files: `NOTES_solver.md` (solver changes A–I, model, verification, open solver issues), `NOTES_parametrization.md`
 (yarn pc(S), K and kr from the yarn geometry).
 (Before 2026-10-13: `trialWicking/NOTES.md` and `meshing_strat_trial/NOTES.md`; day-by-day record in git history.)
@@ -412,8 +412,9 @@ solver ignores `waterOnlyPatches`.
     first steps after the restart (6-digit fields), −1e-19 at the writes; porous α above 1.001 on every sampled step, max
     per ms 1.0036–1.0044 at 10–14 ms, 1.0015–1.0024 after; free α ≤ 1.0006. Budget: restart offset −1.21e-15 m³ (7.8e-6
     of the water), constant from 10.5 to 30 ms.
-    - **Yarn 6 site fades:** 7.2 m/s at the 10 ms write; 23 m/s at the first sampled step after the restart (restart
-      transient), 7 m/s at 11.7 ms; at the writes the same cell 2.7–6.8 m/s to 13.5 ms, ≤ 2.4 m/s from 14 ms, while yarn 6
+    - **Yarn 6 site fades:** 7.2 m/s at the 10 ms write; 6.5–7.7 m/s implied by the log in the first 10 steps after
+      the restart, as before it (the 23 m/s "restart transient" first recorded here paired step 2's Courant number with
+      step 2's Δt instead of the previous one, corrected 2026-12-09), 7 m/s at 11.7 ms; at the writes the same cell 2.7–6.8 m/s to 13.5 ms, ≤ 2.4 m/s from 14 ms, while yarn 6
       wets (mean S 0.44 → 0.58 at 15 ms). It fades over 4 ms and the same kind of site forms again later, so not a
       restart effect alone.
     - **New sites around crossing yarn 7 from ~22.7 ms, sustained:** maximum |U| implied by the log (all cells) 10.9 m/s at
@@ -1173,7 +1174,7 @@ committed); REV geometry facts measured (above); REV decisions put to the user (
    delete the obsolete scratch build `hybridPorousInterFoamH`.
 
 ## Pitfalls met
-- **`Courant Number` in the log covers all cells, free and porous** (stock `CourantNo.H`: 0.5·Σ|φ|/V·dt, no cell filter; checked 2026-11-02): the "free Courant" of these notes is that number. Co·Δx/dt gives the fastest cell anywhere, not where it is; at the writes analysed so far (jobs 3059, 3063, 3065) the fastest cell was a free one.
+- **`Courant Number` in the log covers all cells, free and porous** (stock `CourantNo.H`: 0.5·Σ|φ|/V·dt, no cell filter; checked 2026-11-02): the "free Courant" of these notes is that number. Co·Δx/dt gives the fastest cell anywhere, not where it is; at the writes analysed so far (jobs 3059, 3063, 3065) the fastest cell was a free one. Co uses the previous step's Δt (computed before `setDeltaT`): |U| = Co·Δx/Δt of the step before, which matters only where Δt changes from one step to the next.
 - **Don't pull a change of `tools/` onto a cluster while runs use it** (since 2026-11-20 every `tools` folder is the one
   `REV_pipeline/tools`, so a change reaches every case) (risk, not tested): `system/controlDict` includes `tools/<functionObject>` with `runTimeModifiable yes`, and a coded function object that recompiles inside
   `mpirun` aborts (`MPI_ERR_TRUNCATE`). The tensor K change touches `tools/coatsTimeStep`: on mini03 only once jobs 3067 and `REV_midbath` have ended (both ended 2026-11-03).

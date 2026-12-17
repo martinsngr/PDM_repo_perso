@@ -1,7 +1,7 @@
 # hybridPorousInterFoam — changes, model and verification
 
 What was changed in the solver, why (condensed evidence), what the modified model is, how it was verified and what
-is still open. Last updated 2026-11-20. Companion file: `NOTES_cases.md` (the cases, setups, results).
+is still open. Last updated 2026-12-15. Companion file: `NOTES_cases.md` (the cases, setups, results).
 Precise per-change specification (code, keywords, checks): `CHANGES_of9-port.md` in the solver repo; the code of each
 change: `git show <commit>` there (patch files: `git format-patch be54696..of9-port`); face-flux debug tooling
 `meshing_strat_trial/2D_bench_strip/debug_faceDump/`. (Before 2026-10-13 this content was spread over
@@ -319,6 +319,12 @@ the earlier numbers here came from terminal output and were partly rounded).
   +7.5 → +3.7 %, wall front +9.3 → +5.0 % from 0.5 to 2 ms. Water budget ~1e-25.
 - **`2D_bench/check.py`:** run/conservation checks plus ordering checks (meniscus below the impermeable rise, wall front
   ahead of the walls-alone estimate, front uniform across the wall). Plausibility, not quantitative validation.
+- **Contact angle 0° and 50° (2026-12-15, `verification/slit_theta/`, installed `4bb5d2e`, 8-cell gap, 2 ms):** H holds below
+  the 40–80° tested before: porous K 1e-20 walls = real walls within 1.3 % (50°) and 0.3 % (0°), both +7–8 % above Bosanquet as
+  at 40–80°; no film running ahead along the walls at 0° (wall rows lead by 35 µm, a circular meniscus 41 µm); max |U| ≤ 2 m/s.
+  K 1e-11 walls: gap h² follows cos θ (×1.29 at 50°, ×1.90 at 0°), wall front 1.14 / 1.20 / 1.34 mm (60 / 50 / 0°). Asked by
+  the user: a wet-surface angle for `theta0` (the gap meets wet yarn), the dry fibre angle kept in pc(S); Cassie estimate on
+  wet yarn 37–54° (θ_Y 53–80°), 0° = upper bound. Not tested in 3D (the study 2c corners); no set-up changed.
 - **Meniscus:** depth resolved only 1–2 cells at 8–15 cells across; the rise is right because the contact angle sets
   the normal at the wall. One pressure-jump measurement during the rise (8 cells, θ 60°): 340–410 Pa vs 2σcosθ/w = 450.
 - **Not validated quantitatively: the coupled physics** (how much water the yarn takes from the gap, the interface
@@ -647,6 +653,13 @@ Solver behaviour:
   user, 2026-11-13: α `fixedValue` 1 on the inlet), and the vertical template (`REV_pipeline/cases/vertical`) has the N2c bath: J is
   no longer used in new REV cases.
   The 1D hybrid stays ~1.2 % below impesFoam in uptake (cause not isolated).
+- **First step of a run or restart (found 2026-12-09, `solver_walkthrough/step2.md`, section 6):** C is off for one step
+  (`phiWettingUp`/`phiNonWettingUp` start at zero, `createPorousMediaFields.H:45–46`, and upwinding a zero flux takes the owner
+  cell, so every porous face takes kr from its owner) and the dSmax limit of `coatsTimeStep` too (`alpha.oldTime()` = `alpha`,
+  dtdS 4.5e13). Conservative, one step. Fresh start: negligible (first step ≤ 1.2e-8 s). Restart at the full Coats step: bench, one
+  face flux ×2,771 (kr ratio owner/upstream 2,714), a cell α 0.836 → 0.880; job 3067 (only 3058 and 3067 were ever restarted),
+  max porous Δα ~0.03 in step 1 against ~0.0015 in a normal step, back at the Coats limit after 8 steps, integrals continuous.
+  Possible mitigation, not tested: a small `deltaT` (e.g. 1e-10 s) in the restart time's `uniform/time` (every `processor*/`).
 - Porous boundary faces (measured 2026-10-27, `verification/standardOpenBC`): the mixture-pressure two-point flux of
   `alphaEqn.H`/`pEqn.H` equals the water-pressure flux plus (α_b − α_c)(pc_b − pc_c) (discrete chain rule with face
   values = boundary values). At the bath the yarn faces sit almost in equilibrium (net drive 7–16 Pa REV, 25–30 Pa
@@ -680,6 +693,17 @@ Model questions (raised by an independent review, 2026-10-13; answers so far in 
   saturation along the yarn surface [not checked; R2 is counter-current and stable].
 - kr on yarn/gap faces when water flows gap → yarn is taken from the gap cell's VOF α through Brooks–Corey [code
   behaviour, no physical argument; alternative: kr = 1 for the phase filling the gap cell, or yarn-side kr; to test].
+  **Limitation, kept (user, 2026-12-10; `solver_walkthrough/step4.md`, section 4):** not a decision. C upwinded kr on
+  porous/porous faces only (mask `Solidf`); G swapped the mask for `porousFace` and so extended it to the yarn surface; L
+  then changed the air kr only. Effect: a partly filled gap cell gives water to the yarn with kr = α³ (0.125 at α 0.5,
+  6e-5 at α 0.04; a full one ≈ 1), so interface cells and films next to the yarns keep their water longer than with a
+  less steep rule; water leaving a yarn takes the yarn's own kr (no penalty that way). Bound: study 2c T7 (K1, both kr of
+  yarn/gap faces from the yarn, cut REV, low pc) 139 against 395 cells of gap water at 0.5 ms: the gap water next to the
+  yarns is on the high side, up to ~3× early on. The one property of the upwinding worth keeping is that a dry gap cell
+  gives no water; yarn-side water kr drops it (from the code, not tested: the water flux MULES refuses would stay in the
+  total flux and enter the yarn as air at the water's mobility). Fix if ever reopened: kr = f(α_gap) with f(0) = 0,
+  f(1) = 1 (e.g. f = α, the wetted fraction of the face), chosen by a mesh-convergence test of a gap draining into a dry
+  wall (bench at 20 and 10 µm). Not fixed: solver frozen; stated as a limitation.
 - H: which θ (apparent angle on an absorbing surface ≠ Young angle; 60° is the validated test value, polyester ~70–80°
   is a guess); H imposes θ on wet yarn surfaces where physically there is no contact line (biases the gap rise low);
   possible double counting of G (imbibition) and H (wetting) [not ruled out].

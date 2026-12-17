@@ -1,0 +1,82 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// As ../../../meshing_strat_trial/2D_bench/system/controlDict, except: 0.2 ms
+// with a write every 0.1 ms, tools from ../../../REV_pipeline/tools. ./run then
+// adds a few steps with a write at every step and 17 digits, so that hand
+// calculations match the solver to round-off (system/controlDict.steps,
+// included at the end, overrides the entries it repeats). 6 digits here:
+// Allpre's writeCellCentres uses this file, and initFields.py finds the inlet
+// normal by the cell centres (with 17 digits round-off picks y on this
+// one-cell-thick mesh).
+
+application     hybridPorousInterFoam;
+
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         0.0002;
+deltaT          1e-8;
+writeControl    adjustableRunTime;
+writeInterval   0.0001;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  6;
+writeCompression off;
+timeFormat      general;
+timePrecision   12;
+runTimeModifiable yes;
+
+// Time step: solver limits on the total flux (free cells), then the
+// coatsTimeStep function object (porous cells + capillary waves) overwrites
+// maxDeltaT every step; setDeltaT.H grows dt by at most 1.2x per step.
+adjustTimeStep  yes;
+maxCo           0.75;
+maxAlphaCo      1;
+maxDeltaT       3e-8;   // first-step cap only
+CoatsMaxCo      0.5;
+dSmax           0.01;
+maxDeltaTCoats  1e-3;
+minDeltaTCoats  0;
+CapillaryMaxCo  0.5;
+
+// Stop guard: write and end after maxSteps steps (-1: no limit) or when
+// deltaT < minDeltaTStop (collapsed time step).
+maxSteps        -1;
+minDeltaTStop   1e-14;
+
+functions
+{
+    coatsTimeStep { #include "../../../REV_pipeline/tools/coatsTimeStep" }
+    stopGuard     { #include "../../../REV_pipeline/tools/stopGuard" }
+    waterBudget   { #include "../../../REV_pipeline/tools/waterBudget" }
+
+    // Walkthrough only (steps 5-6): write the interface normal flux nHatf and the
+    // curvature of the interface library at every write. Output only: at a write
+    // they hold the values the alpha equation of the next step uses.
+    writeInterface
+    {
+        type            writeObjects;
+        libs            ("libutilityFunctionObjects.so");
+        objects         (nHatf interfaceProperties:K);
+        writeOption     anyWrite;
+        writeControl    writeTime;
+    }
+}
+
+#includeIfPresent "controlDict.steps"
+
+// ************************************************************************* //

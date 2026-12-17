@@ -1,0 +1,14 @@
+{
+  "template": "vertical",
+  "description": "f256_vf050 with the Mualem kr (Van Genuchten kr with the pc's m: the consistent pore-morphology pair of Maier et al. 2025) instead of Brooks-Corey n 3: the kr law against the shape of the saturation profile (Parada's sharp fronts), README section 'Gap contact angle and the f256 yarn'.",
+  "yarn": {
+    "vf": 0.5,
+    "r_fibre": 4.25e-6,
+    "packing": "hex",
+    "K": "gebart",
+    "pc": {"fit": "f256_vf050_relax", "sigma": 0.0412, "theta_fibre": 36},
+    "kr": {"model": "VanGenuchten"}
+  },
+  "gap": {"theta0": 60},
+  "run": {"end": 0.06, "write": 1e-3, "cores": 8}
+}

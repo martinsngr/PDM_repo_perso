@@ -54,6 +54,8 @@ OpenFOAM API calls (fvOptions -> fvModels/fvConstraints, the CorrectPhi signatur
 - `slit_freeSurface/` (2026-10-15): slit capillary rise, real walls vs Bosanquet, stock interFoam, porous walls
   (G + H + F′ + I) vs real walls, permeable walls, 20 vs 10 µm; `slitVerification.py` → `summary.md`,
   `slit_verification.png` (from the runs in `meshing_strat_trial/slit_test/`, no new runs).
+- `slit_theta/` (2026-12-15): contact angle 0° and 50° on the 8-cell slit (real walls, porous K 1e-20 and 1e-11): H holds
+  below 40°; predictions, results and `report.py` in its README.
 - `parallel_H/` (2026-10-26): changes H, F′, I with a yarn surface on a processor boundary (2D bench split on the
   lower wall surface; control split mid-gap): H wrong there, one-line fix tested and committed (`0f6c6d4`).
 - `waterOnlyReservoir/` (2026-10-26): change J, a reservoir patch that exchanges water only: regressions, 1D column vs

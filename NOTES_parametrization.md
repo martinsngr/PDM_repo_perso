@@ -285,6 +285,120 @@ estimates and assessments (marked as such).
   (`verification/maier1D`); the air kr changes too (Mualem's air curve). Assumptions to state: Mualem's connectivity exponent 0.5
   (from soils); support for fibre bundles: Maier et al. (2 of 3 PET yarns); kr weighs the near-saturation part of pc (largest
   pores), where the morphology's resolution matters most.
+- **2026-12-03: mean-curve fit started (the user writes it, guided), vf screening from f256 run, R scaling checked.**
+  - Plan (user): a VG fit to mean curves of the REVs next to the balanced sampling, to see the difference: (a) mean log10 pc at a
+    given S, (b) mean S at a given pc (the yarn's equilibrium curve: every REV-sized piece of a cross-section at the same pc), both
+    fitted as log10 pc against S on 100 equal S bins (centres 0.005–0.995); then the porosity screening; then a script for
+    non-circular fibres. Claude wrote (a) + (b) in `fit_vg.py` by mistake (the user wanted to write it, guided) and ran it once;
+    the file was restored from git, Claude's copy kept in the session scratchpad only, as check values for the user's function
+    (first piece: `mean_pc_at_S`). Claude's prediction in the question (the balanced fit close to (a)) failed on that run.
+  - **Uniform R is an exact 1/R rescale (checked, `check_radius.py`, table and figure `results/f256/radius_check.*`):** 5 f256 REVs
+    redrawn at R 2.125 and 7.5 µm (same vf, n, px/R, seeds): S points
+    identical, pc·R equal to the stored REVs within 2.2e-15 (seed 0 at S 0.5: 2,569 / 5,138 / 1,456 Pa at 4.25 / 2.125 / 7.5 µm).
+    pc0 ∝ σcosθ/R, n unchanged: no REV sets per R. Discussed with the user (their question: smaller fibres at the same vf, smaller
+    pores, so the curve should change): it does, by the factor R_old/R_new at every S; only a spread of radii (polydisperse)
+    changes the shape: with the non-circular fibre script. For wicking R acts twice: pc ∝ 1/R, K ∝ R² (front ∝ √R, height ∝ 1/R).
+  - **Screening set-up (decided with the user):** `yarns/f256_vf<vf>_<packing>.json` = f256's inputs (R 4.25 µm, PEG σ 0.0412, θ
+    36°, 25 fibres) with vf and the packing changed; rsa at vf 0.10 / 0.20 / 0.30 / 0.40, relax (tol 0.01) at 0.40 / 0.50 / 0.60 /
+    0.70 (the pair at 0.40 separates packing from vf); 200 REVs each, `run_yarn.py` in two background processes, ~1 h for the 8 on
+    the laptop. Pre-flight: seeds 0–199 pack within the caps (rsa ≤ 325 trials at 0.40, relax ≤ 106 sweeps at 0.70). Resolution
+    (`check_resolution.py`, seed 0): rsa 0.20–0.40 20 px/R within 1.8 % of the finest; rsa 0.10 20 px/R +4.5 % at S 0.9 against
+    40 on seed 0 but 0.8 / 1.7 / 0.8 % mean over S 0.1–0.9 on seeds 1–3 (sign flips): 20; relax 40 px/R at all four (20 px/R
+    +5.9 / +10.9 % at S 0.1 at vf 0.50 / 0.70; 40 against 80: 2.0 / 1.7 / 3.6 / 1.0 % at 0.40 / 0.50 / 0.60 / 0.70, the 3.6 %
+    non-monotone with 20 px/R's 1.6 %); tol 0.001 changes ≤ 1.3 %. A single-S comparison resolves no better than the spacing of the
+    100 pressure steps (~4–6 % at these vf).
+  - **Balanced fits (10 bins, 50 draws; ± = spread over the draws), measured:**
+
+    | vf | packing | points per bin | pc0 [Pa] | n | pc0·R/(σcosθ) | ÷ 2vf/(1 − vf) |
+    |---|---|---|---|---|---|---|
+    | 0.10 | rsa | 4 | 1,916 ± 44 | 4.12 ± 0.28 | 0.244 | 1.10 |
+    | 0.14 | rsa (f256, 500 REVs) | 54 | 2,466 ± 13 | 3.98 ± 0.07 | 0.314 | 0.97 |
+    | 0.20 | rsa | 50 | 3,369 ± 21 | 3.94 ± 0.06 | 0.430 | 0.86 |
+    | 0.30 | rsa | 184 | 5,139 ± 13 | 3.88 ± 0.03 | 0.655 | 0.76 |
+    | 0.40 | rsa | 388 | 7,519 ± 7 | 3.90 ± 0.02 | 0.959 | 0.72 |
+    | 0.40 | relax | 20 | 5,083 ± 66 | 3.07 ± 0.06 | 0.648 | 0.49 |
+    | 0.50 | relax | 31 | 6,640 ± 70 | 2.90 ± 0.03 | 0.847 | 0.42 |
+    | 0.60 | relax | 67 | 9,057 ± 66 | 2.79 ± 0.02 | 1.155 | 0.39 |
+    | 0.70 | relax | 189 | 13,483 ± 39 | 2.75 ± 0.01 | 1.719 | 0.37 |
+
+    (σcosθ 0.03333 N/m; 2vf/(1 − vf) = the fibre-bundle estimate (4/d)·V_f/(1 − V_f) in these units.) First reading, not analysed
+    further: **the packing changes the curve as much as vf**: at vf 0.40 relax gives pc0 −32 % and n 3.07 against rsa's 3.90
+    (hypothesis, not tested: relax leaves clusters of touching fibres and larger voids, a wider spread of pore sizes); rsa n ~3.9
+    over 0.14–0.40, relax n 3.07 → 2.75 from 0.40 to 0.70; the bundle estimate overestimates pc0 more and more with vf. At vf 0.10
+    the balanced sampling has 4 points per bin (each REV jumps to S = 1 from ~0.8, the 0.9–1 bin nearly empty): its n is
+    uncertain. n here carries the known dependence on the fit settings (±10 %); the mean-curve fits of the same REVs are to come.
+    Results in `parametrization/poreMorphology/results/f256_vf*/` (not in git); logs in the session scratchpad.
+- **2026-12-04: mean-pc fit (user's `mean_pc_at_S`, `fit_mean_pc` in `fit_vg.py`; Claude added the comparison print in
+  `__main__`).** (a) = mean log10 pc of the REVs at each S of 100 equal S bins (centres 0.005–0.995), VG fitted as log10 pc
+  against S with `fit_vg`. f256: pc0 2,496 Pa, n 4.900 (balanced 2,466 / 3.984); the balanced fit is +15 / +11 / −13 % against the
+  mean curve at S 0.105 / 0.505 / 0.905 (within each bin the balanced sample follows the raw point density, mostly S < 0.02 in the
+  first bin: the dry end pulls it). The two fits: pc0 within 1 %, pc within 7 % at S 0.3–0.7, −20 / +22 % at S 0.05 / 0.99, Mualem
+  water kr +24 % at S 0.5: a second-order choice next to θ (×2 for 70–80°) or the arrangement (−32 %). (b) (mean S at a given pc)
+  not written yet (Claude's earlier run: within 2 % of (a) up to S 0.9, n 4.69). **Sweep, both fits** (Claude, scratch loop over the
+  user's functions, `results/sweep_fits.csv`):
+
+  | vf | packing | pc0 balanced / mean [Pa] | n balanced / mean |
+  |---|---|---|---|
+  | 0.10 | rsa | 1,916 / 1,929 | 4.12 / 5.22 |
+  | 0.14 | rsa (500 REVs) | 2,466 / 2,496 | 3.98 / 4.90 |
+  | 0.20 | rsa | 3,369 / 3,421 | 3.94 / 4.67 |
+  | 0.30 | rsa | 5,139 / 5,262 | 3.88 / 4.46 |
+  | 0.40 | rsa | 7,519 / 7,703 | 3.90 / 4.40 |
+  | 0.40 | relax | 5,083 / 5,152 | 3.07 / 3.35 |
+  | 0.50 | relax | 6,640 / 6,764 | 2.90 / 3.10 |
+  | 0.60 | relax | 9,057 / 9,246 | 2.79 / 2.94 |
+  | 0.70 | relax | 13,483 / 13,888 | 2.75 / 2.90 |
+
+  pc0 of the mean fit 0.7–3 % above the balanced one at every point; n higher by 27 % at vf 0.10 down to 5 % at 0.60–0.70
+  (hypothesis: the balanced bias comes from the dry-end crowding and the big final jumps of loose packings, both weaker at high
+  vf). With the mean fit the rsa n falls with vf (5.22 → 4.40 from 0.10 to 0.40) where the balanced fit looked flat (~3.9); the
+  packing effect at 0.40 stays (pc0 −33 %, n 4.40 → 3.35).
+- **2026-12-04: `compare_yarns.ipynb` (Claude, built step by step, each step agreed with the user; the user will use the mean-pc
+  fit).** Cell 2: table of every `results/f256_vf*` + f256 (balanced and mean fits, pc0·R/(σcosθ)) → `results/compare_yarns.csv`
+  (identical to the scratch `sweep_fits.csv`); cell 3: the VG curve of each mean fit, pc [Pa] against S, colour by vf, solid rsa /
+  dashed relax (`compare_yarns_curves.png`); cell 4: pc0 and m = 1 − 1/n against vf with the bundle estimate
+  (`compare_yarns_params.png`). m: rsa 0.808 → 0.773 (vf 0.10 → 0.40), relax 0.701 → 0.655 (0.40 → 0.70), all far from the
+  REV runs' setup m 0.5. The bundle estimate follows rsa within ~10 % up to vf 0.2, then lies above (+33 % at 0.40), and 2.5–2.7×
+  above relax. The 0.40 pair crosses: relax below rsa over most of S, above it for S < 0.05; relax 0.50 ≈ rsa 0.40 mid-range.
+
+## What moves pc(S): the parameter study (plan, user, 2026-12-03)
+Aim (user): the full picture of what influences the yarn's pc(S), each factor with its result and figure. "Items" refer to the
+list of cheap improvements in the 2026-11-30 entry above.
+
+| group | factor | effect on pc(S) | status (2026-12-03) |
+|---|---|---|---|
+| pressure scale only (pc ∝ σcosθ/R) | σ, θ (through cosθ), uniform R | the whole curve times a constant, same shape: pc0 ∝ σcosθ/R, n unchanged | exact; R checked (`check_radius.py`); no REV set per value |
+| geometry of the cross-section (shape and level of pc·R/(σcosθ) against S) | vf | pc0·R/(σcosθ) 0.24 → 1.72, n 4.1 → 2.75 over vf 0.10–0.70 (balanced fits) | 8 REV sets (2026-12-03 entry); mean-curve fits to come |
+| | fibre arrangement | rsa against relax at vf 0.40: pc0 −32 %, n 3.90 → 3.07, as large as vf | two random packings; the real arrangement needs a cross-section image (item 1) |
+| | fibre shape (non-circular) | the pores between the fibres change | next script (user) |
+| | spread of radii | thin fibres in the gaps between thick ones | with the shape script (item 2) |
+| model assumptions | straight parallel fibres (meniscus curved in the cross-section only, σcosθ/r) | twist, crimp: 3D menisci, up to 2× pc for the same geometry | 3D extruded check (item 4) |
+| | no access limit, no trapped air (S_max = 1) | filling across the fibres can trap air: lower S_max, shifted curve | inlet/outlet strip (item 3); weighing |
+| | quasi-static, one θ | no hysteresis, no dynamic contact angle | limitation to state |
+| | vf constant along the yarn | yarns more compact at the crossings (Fibers 2025) | vf per cell possible (K per cell; pc per cell not checked) |
+| numerical settings (must not move it) | px/R | within ~2 % at each point | checked per point (a single-S check resolves no better than the step spacing) |
+| | fibres per REV (25) | REV-size effect, mostly at the wet end (final jumps) | Maier's convergence at porosity 0.86; not checked at our vf |
+| | number of REVs | spread of the fit and of the mean curve | 200 per screening point, 500 for the validation |
+| | 100 pressure steps | pc at a given S quantised by ~4–6 % | known; finer steps if needed |
+| from the curve to the solver | the VG fit | n depends on the method (balanced, mean curve, bins, S range), pc0 robust; VG misfit ~±8–15 % | balanced against mean curve: in progress (user) |
+| beyond pc: the rate (user, 2026-12-03: pc alone gives where the water ends up, not how fast) | K along the fibres | rate ∝ √(K·pc); Gebart (c 57) from vf 0.14 to 0.70: K ÷590 while pc0 ×5.5, front ~10× slower, height ×5.5 (estimate, balanced pc0); Gebart ignores arrangement and shape | from the same images, later: flow along straight parallel fibres is a 2D problem on the pore pixels (no-slip at the fibres) |
+| | kr(S) | Mualem with the fitted m (connectivity exponent from soils) | Mualem now; from the images later: the same 2D flow in the water-filled pixels at each pressure step |
+| | summary per configuration | uptake rate (1D similarity solution without gravity, as `verification/analyseWicking1D.py`) and equilibrium height (pc(S) = ρgz) | in the comparison script, once K is chosen |
+
+Figures: (1) the scaling collapse, `results/f256/radius_check.png` (done); (2) vf and packing: one script reading every
+`results/<yarn>/`, pc·R/(σcosθ) against S for all points, pc0·R/(σcosθ) and n against vf, the rsa/relax pair at 0.40 (planned
+2026-11-30; after the mean-curve function, so that it can use the mean curves); (3) shape and radius spread, after the non-circular
+script; (4) the fit method, `fit_vg.py`'s figure with the mean-curve fits; (5) the wicking consequences, uptake rate and
+equilibrium height against vf (and arrangement, shape). Order (user, 2026-12-03): step by step, first the mean-curve function,
+then the comparison script; K and kr from the images and the non-circular fibres later.
+
+**Fibre radius in the wicking (user's question, 2026-12-03; scaling argument, not run):** at the same vf and S, finer fibres give a
+higher pc (∝ 1/R): the yarn pulls harder, i.e. holds water at a lower water pressure, wins it from a coarser neighbour or a gap,
+and rises higher (equilibrium height ~ pc/(ρg) ∝ 1/R). But K ∝ R² (Gebart) and kr is unchanged (same curve shape, same m), so the
+capillary diffusivity D = K·kr·|dpc/dS|/μ ∝ R: the front goes as √(R·t) (time to a given height ∝ 1/R), and gravity counts against
+capillarity in proportion to R·height. Finer yarns wick slower at first and higher in the end (Maier: "smaller filaments wick
+slower but higher"); a coarse and a fine yarn cross over once the coarse one nears its equilibrium height. For the REV: a higher
+yarn pc against the same gap suction 2σcosθ/w pushes S_eq closer to 1, so the gaps fill later.
 
 ## Why the solver stays (discussion 2026-11-20)
 - **The yarn equations are Richards plus an air phase.** In porous cells the solver solves two-phase Darcy (IMPES: p implicit, α

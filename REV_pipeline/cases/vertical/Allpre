@@ -40,7 +40,7 @@ rm -f log.blockMesh log.checkMesh log.build_fields log.postProcess.writeCellCent
     > log.build_fields 2>&1 || { cat log.build_fields; exit 1; }
 runApplication blockMesh
 runApplication checkMesh
-../../tools/closeBath.sh
+../../tools/closeBath.sh || exit 1
 runApplication -s writeCellCentres postProcess -func writeCellCentres -time 0
 "$PY" ../../tools/initFields.py --closed-patch outlet --closed-patch inletPad --closed-patch bathWall --free-fill 1e-4 --sat-height 1e-4 --porous-in 1 \
     > log.initFields 2>&1 || { cat log.initFields; exit 1; }

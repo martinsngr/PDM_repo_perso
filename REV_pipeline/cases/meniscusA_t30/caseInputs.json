@@ -1,0 +1,48 @@
+{
+  "inputs": {
+    "template": "meniscus",
+    "description": "Tall, narrow REV (one x period, 8 crossing yarns above the waterline) standing in a bath inside a container: outer meniscus at the waterline and the gap rise above it; tensorA yarns, gap angle 30 deg. README section 'Meniscus case'.",
+    "yarn": {
+      "vf": 0.5,
+      "K": {
+        "par": 1e-11,
+        "perp": 2.2e-12
+      },
+      "pc": {
+        "pc0": 5000,
+        "m": 0.5
+      },
+      "kr": {
+        "model": "BrooksAndCorey",
+        "n": 3
+      }
+    },
+    "gap": {
+      "theta0": 30
+    },
+    "run": {
+      "end": 0.06,
+      "write": 0.002,
+      "cores": 8
+    }
+  },
+  "derived": {
+    "eps_yarn": 0.5,
+    "K_source": "given",
+    "Kpar": 1e-11,
+    "Kperp": 2.2e-12,
+    "pc0": 5000.0,
+    "m": 0.5,
+    "pc_source": "given",
+    "Da_max": 0.024999999999999994,
+    "geometry": {
+      "summary": "template geometry (PW-22-15-0.4-0.5-tall.stl, rev_domain_PWtall_meniscus.json)",
+      "stl": "../../geometry/Textiles/PW-22-15-0.4-0.5-tall.stl",
+      "domain": "../../geometry/rev_domain_PWtall_meniscus.json",
+      "shift_m": 0.0,
+      "cells": 648000,
+      "porous": 87690,
+      "free": 560310
+    }
+  }
+}

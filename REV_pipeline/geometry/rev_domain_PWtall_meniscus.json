@@ -1,0 +1,16 @@
+{
+  "stl_file": "Textiles/PW-22-15-0.4-0.5-tall.stl",
+  "stl_scale": 0.01,
+  "zgap": 0.0,
+  "note": "2026-12-16, meniscus case (../README.md): one x period of the plain weave (2 warps, 22 ends/cm), y from the mid-gap 0.333 mm below the weft at y 0 (bath bottom) to the mid-gap 5.667 mm (8 crossing yarns above the waterline at 0.333 mm), z as rev_domain_midbath.json; 300 rows of 20.0 um in y",
+  "min_m": [
+    0.0,
+    -0.00033333333333333335,
+    -7.050000131130219e-05
+  ],
+  "max_m": [
+    0.0009090909090909091,
+    0.005666666666666667,
+    0.00021150000393390655
+  ]
+}

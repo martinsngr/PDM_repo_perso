@@ -27,9 +27,20 @@ Input file (inputs/<case>.json; keys marked * are optional):
   },
   "gap": {"theta0": 60},          contact angle of the gap water on the yarn surfaces (change H) [deg]
   "run": {"end": 0.02, "write": 5e-4, "cores": 8},
-  "solver"*: {"darcyFaceMaxDa": 0.5}   only if Kpar/dx^2 exceeds the template's value (the run stops otherwise)
+  "solver"*: {"darcyFaceMaxDa": 0.5},  only if Kpar/dx^2 exceeds the template's value (the run stops otherwise)
+  "geometry"*: {"stl": "Textiles/TW-22-15-0.4-0.5.stl", "domain": "rev_domain_TW.json", "mid_gap": true}
+                                  paths in geometry/; without this block the template's STL and box. domain: the box of
+                                  inspect_stl.py for that STL. mid_gap* (wicking along y): the box moved along y by half
+                                  the crossing-yarn spacing, so that the bath plane lies in the middle of a gap (as
+                                  rev_domain_midbath.json); true takes the crossing yarns per cm from the STL name
+                                  <weave>-<D1>-<D2>-..., a number gives them. Written to cases/<case>/rev_domain.json.
 }
-Written into the case: caseInputs.json (the inputs and the derived values: Kpar, Kperp, Darcy number, pc0, m, source).
+Checks: the box file was made from that STL; the STL covers the box in x and y; the box holds a whole number of
+crossing-yarn spacings (mid_gap); the STL is periodic over the box (geometry/stl_periodicity.py, warning above 5 um).
+build_fields.py is run once on the case's Allpre line into a temporary folder (~15 s): its porous and free cell counts go
+into job.slurm (the job stops if its own build differs) and caseInputs.json, and the K it writes must equal the inputs'.
+Written into the case: caseInputs.json (the inputs and the derived values: Kpar, Kperp, Darcy number, pc0, m, source,
+geometry and cell counts).
 Python: the repo .venv (numpy for build_fields.py's gebart()).
 """
 import argparse
@@ -38,14 +49,18 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIPE = os.path.dirname(HERE)                                     # REV_pipeline
 INPUTS = os.path.join(PIPE, "inputs")
 CASES = os.path.join(PIPE, "cases")
 FITS = os.path.join(os.path.dirname(PIPE), "parametrization", "poreMorphology", "results")
+GEOMETRY = os.path.join(PIPE, "geometry")
 TEMPLATE_FILES = ("0.orig", "constant", "system", "Allpre", "caseSetup", "clean", "run", "job.slurm", "job_restart.slurm")
 
 
@@ -121,6 +136,94 @@ def derive(name, inp, bf):
     return d
 
 
+def derive_geometry(name, inp, tpl):
+    """STL and REV box of the case (the template's unless inp['geometry'] is given); the mid-gap shift of the box."""
+    allpre = open(os.path.join(tpl, "Allpre")).read()
+    mo = re.search(r"--stl (\S+) --domain (\S+)", allpre)
+    if not mo:
+        fail(f"{name}: no '--stl ... --domain ...' in the template's Allpre")
+    g = inp.get("geometry")
+    if g is None:                                   # the template's geometry, unchanged
+        return {"stl_arg": mo.group(1), "domain_arg": mo.group(2), "box": None, "custom": False,
+                "summary": f"template geometry ({os.path.basename(mo.group(1))}, {os.path.basename(mo.group(2))})"}
+    stl_rel, dom_rel = g["stl"], g["domain"]                       # relative to REV_pipeline/geometry
+    stl_abs, dom_abs = os.path.join(GEOMETRY, stl_rel), os.path.join(GEOMETRY, dom_rel)
+    for f in (stl_abs, dom_abs):
+        if not os.path.isfile(f):
+            fail(f"{name}: no {f}")
+    dom = json.load(open(dom_abs))
+    if os.path.basename(dom["stl_file"]) != os.path.basename(stl_rel):
+        fail(f"{name}: {dom_rel} was made from {dom['stl_file']}, not from {stl_rel}")
+    lo, hi = list(dom["min_m"]), list(dom["max_m"])
+    shift, note = 0.0, "box as given"
+    mid = g.get("mid_gap", False)
+    if mid:
+        if "shift_m" in dom or "midbath" in os.path.basename(dom_rel):
+            fail(f"{name}: {dom_rel} is already shifted; give the box of inspect_stl.py with mid_gap")
+        if not re.search(r"--wick-axis y\b", allpre):
+            fail(f"{name}: mid_gap shifts the box along y; the template does not wick along y")
+        if mid is True:                             # crossing yarns per cm from the STL name <weave>-<D1>-<D2>-...
+            mn = re.match(r"[A-Za-z]+-([\d.]+)-([\d.]+)-", os.path.basename(stl_rel))
+            if not mn:
+                fail(f"{name}: no picks per cm in the STL name {stl_rel}: give \"mid_gap\": <crossing yarns per cm>")
+            d2 = float(mn.group(2))
+        else:
+            d2 = float(mid)
+        ly = hi[1] - lo[1]
+        n = ly / (0.01 / d2)                        # crossing-yarn spacings in the box
+        if abs(n - round(n)) > 0.01 or round(n) < 1:
+            fail(f"{name}: box length {ly * 1e3:.4f} mm is not a whole number of crossing-yarn spacings "
+                 f"({0.01 / d2 * 1e3:.4f} mm at {d2:g} per cm)")
+        shift = ly / (2 * round(n))                 # half a spacing, from the box itself (exact multiple of L_y)
+        lo[1] += shift
+        hi[1] += shift
+        note = (f"y shifted by +{shift * 1e3:.4f} mm (half the crossing-yarn spacing, {d2:g} per cm): "
+                f"bath plane in the middle of a gap")
+    # the STL must cover the box in x and y (the yarns run past the box, as funge.py writes them)
+    import trimesh
+    b = trimesh.load(stl_abs).bounds * dom["stl_scale"]
+    for a, ax in ((0, "x"), (1, "y")):
+        if lo[a] < b[0][a] - 1e-9 or hi[a] > b[1][a] + 1e-9:
+            fail(f"{name}: the box {lo[a] * 1e3:.4f}-{hi[a] * 1e3:.4f} mm in {ax} is not covered by the STL "
+                 f"({b[0][a] * 1e3:.4f}-{b[1][a] * 1e3:.4f} mm)")
+    box = None
+    if shift:
+        box = dict(dom, min_m=lo, max_m=hi, shifted_from=dom_rel, shift_m=shift, note=note + " (tools/makeCase.py)")
+    return {"stl_arg": "../../geometry/" + stl_rel, "domain_arg": "rev_domain.json" if box else "../../geometry/" + dom_rel,
+            "box": box, "custom": True, "stl_abs": stl_abs, "shift_m": shift,
+            "summary": f"{stl_rel}, box {dom_rel}" + (f", {note}" if shift else "")}
+
+
+def count_cells(name, out):
+    """Run the case's build_fields.py line into a temporary folder: porous and free cells, and the K it writes."""
+    allpre = open(os.path.join(out, "Allpre")).read().replace("\\\n", " ")
+    mo = re.search(r'build_fields\.py (.*?)>', allpre)
+    if not mo:
+        fail(f"{name}: no build_fields.py line in Allpre")
+    args = shlex.split(mo.group(1))
+    if not args or args[0] != ".":
+        fail(f"{name}: build_fields.py in Allpre does not build the case folder '.'")
+    with tempfile.TemporaryDirectory(prefix=f"makeCase_{name}_") as tmp:
+        r = subprocess.run([sys.executable, os.path.join(HERE, "build_fields.py"), tmp] + args[1:], cwd=out,
+                           capture_output=True, text=True)
+    if r.returncode != 0:
+        return None, r.stdout + r.stderr
+    mc = re.search(r"Porous cells \(eps <= [^)]*\): ([\d,]+),.*free cells: ([\d,]+)", r.stdout)
+    mk = re.search(r"Kpar = (\S+) m2, Kperp = (\S+) m2", r.stdout)
+    if not mc or not mk:
+        return None, r.stdout
+    return {"porous": int(mc.group(1).replace(",", "")), "free": int(mc.group(2).replace(",", "")),
+            "Kpar_built": float(mk.group(1)), "Kperp_built": float(mk.group(2))}, r.stdout
+
+
+def periodicity(stl_abs, dom_abs):
+    """Largest distance [um] between the STL and its copy moved by one period, at the x and the y planes of the box."""
+    r = subprocess.run([sys.executable, "-I", os.path.join(GEOMETRY, "stl_periodicity.py"), stl_abs, dom_abs],
+                       capture_output=True, text=True)
+    mx = [float(v) for v in re.findall(r"all:\s+\d+,\s+\S+ /\s+\S+ /\s+(\S+),", r.stdout)]
+    return mx if r.returncode == 0 and len(mx) == 2 else None
+
+
 def edit(path, func):
     s = open(path).read()
     s = func(s)
@@ -134,6 +237,7 @@ def build(name, force, bf):
     if not os.path.isdir(tpl):
         fail(f"{name}: no template {tpl}")
     d = derive(name, inp, bf)
+    geo = derive_geometry(name, inp, tpl)
     y, gap, run = inp["yarn"], inp["gap"], inp["run"]
     tag = f"// {name}: tools/makeCase.py, inputs/{name}.json"
 
@@ -157,6 +261,8 @@ def build(name, force, bf):
         src = os.path.join(tpl, f)
         (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, os.path.join(out, f))
     open(os.path.join(out, name + ".foam"), "w").close()
+    if geo["box"]:                                  # the shifted REV box, kept in the case (Allpre --domain rev_domain.json)
+        json.dump(geo["box"], open(os.path.join(out, "rev_domain.json"), "w"), indent=2)
 
     # constant/transportProperties: gap angle, pc, kr (and darcyFaceMaxDa)
     def tp(s):
@@ -189,6 +295,9 @@ def build(name, force, bf):
         kopt = f"--k-mode tensor --vf {y['vf']:g} --k-par {d['Kpar']:g} --k-perp {d['Kperp']:g}"
 
     def allpre(s):
+        if geo["custom"]:
+            s = sub_once(s, r"--stl \S+ --domain \S+", f"--stl {geo['stl_arg']} --domain {geo['domain_arg']}",
+                         "--stl/--domain in Allpre")
         s = sub_once(s, r"--k-mode \S+(?: --vf \S+)?(?: --r-fibre \S+)?(?: --packing \S+)?(?: --k-par \S+ --k-perp \S+)?"
                         r"(?: --k-scalar \S+)?", kopt, "build_fields.py options in Allpre")
         return sub_once(s, r"^(\. \"\$WM_PROJECT_DIR/bin/tools/RunFunctions\"\n)",
@@ -206,11 +315,36 @@ def build(name, force, bf):
 
     # cores: caseSetup and both job files; job name and header
     edit(os.path.join(out, "caseSetup"), lambda s: sub_once(s, r"^N\s+\d+;", f"N {int(run['cores'])};", "N"))
+
+    # the mesh this Allpre builds (build_fields.py once, ~15 s): cell counts for the job's check, K as written
+    cnt, log = count_cells(name, out)
+    if cnt is None:
+        shutil.rmtree(out)
+        fail(f"{name}: build_fields.py failed on the case's Allpre line (case folder removed):\n{log[-3000:]}")
+    for k in ("Kpar", "Kperp"):
+        if abs(cnt[k + "_built"] / d[k] - 1) > 1e-3:
+            shutil.rmtree(out)
+            fail(f"{name}: build_fields.py wrote {k} {cnt[k + '_built']:.4g}, the inputs give {d[k]:.4g} (case folder removed)")
+    cnt["cells"] = cnt["porous"] + cnt["free"]
+    d["geometry"] = dict(summary=geo["summary"], stl=geo["stl_arg"], domain=geo["domain_arg"],
+                         shift_m=geo.get("shift_m", 0.0), cells=cnt["cells"], porous=cnt["porous"], free=cnt["free"])
+    warn = ""
+    if geo["custom"]:
+        dom_abs = os.path.join(out, "rev_domain.json") if geo["box"] else os.path.join(GEOMETRY, inp["geometry"]["domain"])
+        per = periodicity(geo["stl_abs"], dom_abs)
+        d["geometry"]["periodicity_max_um"] = per
+        if per is None:
+            warn = "  WARNING: geometry/stl_periodicity.py did not run; check the STL's periodicity by hand\n"
+        elif max(per) > 5.0:
+            warn = (f"  WARNING: the STL is not periodic over the box: up to {max(per):.1f} um across the x / y planes "
+                    f"(plain weave 0.7 um); see geometry/stl_periodicity.py\n")
+    counts = f"porous {cnt['porous']:,}, free {cnt['free']:,}"
     head = (f"# SLURM job of {name} (REV_pipeline, made by tools/makeCase.py from inputs/{name}.json, template "
             f"cases/{inp['template']}):\n# {inp.get('description', '')}\n"
             f"# Yarn: eps {d['eps_yarn']:g}, Kpar {d['Kpar']:.4g}, Kperp {d['Kperp']:.4g} m2 ({d['K_source']}); "
             f"Van Genuchten pc0 {d['pc0']:.0f} Pa, m {d['m']:.4f};\n# kr {y['kr']['model']}; theta0 {gap['theta0']:g} deg; "
-            f"{run['end']:g} s, writes every {run['write']:g} s, {int(run['cores'])} cores.\n")
+            f"{run['end']:g} s, writes every {run['write']:g} s, {int(run['cores'])} cores.\n"
+            f"# Geometry: {geo['summary']}.\n")
     for job in ("job.slurm", "job_restart.slurm"):
         def js(s, job=job):
             s = sub_once(s, r"^#SBATCH --ntasks=\d+", f"#SBATCH --ntasks={int(run['cores'])}", "--ntasks")
@@ -220,6 +354,11 @@ def build(name, force, bf):
                 i1 = s.index("# The job builds the case itself")
                 s = s[:i0] + head + s[i1:]
                 s = re.sub(r"^# \(~[^\n]*\)\n", "", s, flags=re.M)        # the template's run-time estimate
+                s = sub_once(s, r"^# \(porous [\d,]+, free [\d,]+, [\d,]+ cells[^\n]*\)$",
+                             f"# ({counts}, {cnt['cells']:,} cells: build_fields.py run by tools/makeCase.py)",
+                             "cell counts comment in job.slurm")
+                s = sub_once(s, r'grep -q "porous [\d,]+, free [\d,]+" log\.initFields',
+                             f'grep -q "{counts}" log.initFields', "cell count check in job.slurm")
             return s
         edit(os.path.join(out, job), js)
 
@@ -229,7 +368,11 @@ def build(name, force, bf):
           f"Kpar/dx^2 {d['Da_max']:.3f} (darcyFaceMaxDa {da_lim:g})\n"
           f"  pc0 {d['pc0']:.0f} Pa, m {d['m']:.4f} ({d['pc_source']})\n"
           f"  kr {y['kr']['model']}{' n ' + format(y['kr']['n'], 'g') if 'n' in y['kr'] else ''}; theta0 {gap['theta0']:g} deg; "
-          f"end {run['end']:g} s, writes {run['write']:g} s, {int(run['cores'])} cores")
+          f"end {run['end']:g} s, writes {run['write']:g} s, {int(run['cores'])} cores\n"
+          f"  geometry: {geo['summary']}\n"
+          f"  mesh: {cnt['cells']:,} cells, {counts} (checked by job.slurm)"
+          + (f"; STL periodic within {max(d['geometry']['periodicity_max_um']):.2f} um"
+             if d["geometry"].get("periodicity_max_um") else "") + "\n" + warn, end="")
 
 
 def main():

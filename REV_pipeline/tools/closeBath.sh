@@ -3,7 +3,9 @@
 # vertical runs, decided with the user 2026-11-13; ../../verification/study2g_noJ/README.md, N2c_full).
 # Moves the bath faces (patch inlet) under the N outermost fabric-box z layers on each side (default 1: the box layers next
 # to the padding, whose bath-surface cells carried the parasitic circulation of N2_noJfix / N2_full) to a closed patch
-# bathWall, then gives every field of 0/ that lists its patches one by one a bathWall entry (zeroGradient). Generalises
+# bathWall, except the faces under yarn cells (eps <= 0.99), which stay in inlet and feed their yarn as every other yarn
+# face of the bath plane (2026-12-15, user: the twill has 14 yarn cells in the first row of its bottom box layer; the plain
+# weave has none there, so its bathWall is unchanged), then gives every field of 0/ that lists its patches one by one a bathWall entry (zeroGradient). Generalises
 # study 2g's makeCases.sh, where the layers were given by number (z layers 3 and 16 of the plain weave).
 #
 # Run it from the case folder in Allpre, after build_fields.py and blockMesh, before writeCellCentres and initFields.py:
@@ -12,8 +14,8 @@
 #                                                          inlet: no bath under the closed layers, as in N2c_full)
 # Needs: system/blockMeshDict of build_fields.py with --zpad (three blocks stacked in z: padding, box, padding); the bath
 # plane = the min plane of the wicking axis (--axis, default y); 0.orig/U and 0.orig/p closing bathWall themselves (their
-# closed-wall entry "(outlet|inletPad|bathWall)": noSlip, fixedFluxPressure). Stops if a closed face lies under a yarn cell,
-# if the face count is not N layers x the cells along the bath plane on each side, or if 0/alpha.wetting already exists.
+# closed-wall entry "(outlet|inletPad|bathWall)": noSlip, fixedFluxPressure). Stops if bathWall is not exactly the faces
+# under the free cells of the first row of the closed layers, or if 0/alpha.wetting already exists.
 set -e
 N=1
 AXIS=y
@@ -65,7 +67,9 @@ for b in list(range(n)) + list(range(nbox - n, nbox)):
 open("system/topoSetDict", "w").write(
     "FoamFile { version 2.0; format ascii; class dictionary; object topoSetDict; }\nactions\n(\n"
     f"    {{ name closeBath; type faceSet; action new;    source boxToFace;   sourceInfo {{ boxes ({' '.join(boxes)}); }} }}\n"
-    "    { name closeBath; type faceSet; action subset; source patchToFace; sourceInfo { name inlet; } }\n);\n")
+    "    { name closeBath; type faceSet; action subset; source patchToFace; sourceInfo { name inlet; } }\n"
+    "    { name yarnCells; type cellSet; action new;    source fieldToCell; sourceInfo { field eps; min -1; max 0.99; } }\n"
+    "    { name closeBath; type faceSet; action delete;   source cellToFace; sourceInfo { set yarnCells; option all; } }\n);\n")
 open("system/createPatchDict", "w").write(
     "FoamFile { version 2.0; format ascii; class dictionary; object createPatchDict; }\npointSync false;\npatches\n(\n"
     "    { name bathWall; patchInfo { type patch; } constructFrom set; set closeBath; }\n);\n")
@@ -88,18 +92,24 @@ pat = {m.group(1): (int(m.group(2)), int(m.group(3)))
        for m in re.finditer(r"\n\s*(\w+)\s*\{[^}]*?nFaces\s+(\d+);[^}]*?startFace\s+(\d+);", b)}
 blocks = [tuple(map(int, k)) for k in re.findall(r"hex\s*\([^)]*\)\s*\((\d+)\s+(\d+)\s+(\d+)\)",
                                                   open("system/blockMeshDict").read())]
-along = blocks[1][0] if axis == "y" else blocks[1][1]         # cells along the bath plane in one z layer
+nx, ny, nbox = blocks[1]
+npad = blocks[0][2]
 nw, sw = pat["bathWall"]
-assert nw == along * 2 * n, f"bathWall has {nw} faces, expected {along} per closed layer x {2 * n} layers"
 own = np.array(strip(open("constant/polyMesh/owner").read()).split("(", 1)[1].split(")", 1)[0].split(), int)
 eb = open("0/eps").read().split("internalField", 1)[1]
 ne = int(re.search(r"(\d+)\s*\(", eb).group(1))
 eps = np.array(eb.split("(", 1)[1].split(")", 1)[0].split()[:ne], float)
-assert (eps[own[sw:sw + nw]] > 0.99).all(), "a closed bath face lies under a yarn cell: closeBath does not apply as is"
+# first-row cells of the closed layers (blockMesh order: block by block, i fastest, then j, then k)
+row = np.arange(nx) if axis == "y" else np.arange(ny) * nx
+first = np.concatenate([nx * ny * (npad + b) + row for b in list(range(n)) + list(range(nbox - n, nbox))])
+free_first, yarn_first = first[eps[first] > 0.99], first[eps[first] <= 0.99]
+assert np.array_equal(np.sort(own[sw:sw + nw]), np.sort(free_first)), \
+    f"bathWall ({nw} faces) is not the faces under the {free_first.size} free first-row cells of the closed layers"
 ni, si = pat["inlet"]
 ein = eps[own[si:si + ni]]
-print(f"closeBath: bathWall {nw} faces (all under free cells); inlet {ni} faces ({(ein <= 0.99).sum()} porous, "
-      f"{(ein > 0.99).sum()} free)")
+assert np.isin(yarn_first, own[si:si + ni]).all(), "a yarn cell of the closed layers lost its bath face"
+print(f"closeBath: bathWall {nw} faces (under free cells; {yarn_first.size} yarn faces of the closed layers stay in inlet); "
+      f"inlet {ni} faces ({(ein <= 0.99).sum()} porous, {(ein > 0.99).sum()} free)")
 entry = "    bathWall\n    {\n        type zeroGradient;\n    }\n"
 for f in sorted(os.listdir("0")):
     path = os.path.join("0", f)
